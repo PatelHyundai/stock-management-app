@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Patel Hyundai — Stock Management</title>
+<style>
+:root{--blue:#002C5F;--blue2:#007FA8;--light:#EAF2F8;--white:#fff;--text:#1a2a3a;--muted:#6b7c8d;--green:#0a7d42;--orange:#e67e22;--red:#c0392b}
+*{box-sizing:border-box;margin:0;font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif}
+body{background:#f4f7fa;color:var(--text)}
+header{background:linear-gradient(135deg,var(--blue),var(--blue2));color:#fff;padding:18px 20px;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px}
+header h1{font-size:22px;letter-spacing:.5px}header p{opacity:.85;font-size:13px}
+.sample{background:#fff3cd;border:1px solid #ffe08a;padding:10px 16px;text-align:center;font-weight:600;font-size:14px}
+nav{display:flex;gap:8px;padding:14px 20px;flex-wrap:wrap}
+nav button{border:1px solid #d5e0ea;background:#fff;padding:10px 18px;border-radius:24px;cursor:pointer;font-weight:600}
+nav button.active{background:var(--blue);color:#fff;border-color:var(--blue)}
+main{padding:0 20px 30px;max-width:1200px;margin:auto}
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:16px;margin:10px 0 20px}
+.card{background:#fff;border-radius:14px;padding:20px;box-shadow:0 2px 10px rgba(0,44,95,.08);border-top:4px solid var(--blue2)}
+.card h3{font-size:13px;color:var(--muted);text-transform:uppercase}.card .num{font-size:34px;font-weight:800;color:var(--blue);margin:6px 0}
+table{width:100%;border-collapse:collapse;background:#fff;border-radius:12px;overflow:hidden;box-shadow:0 2px 10px rgba(0,44,95,.08)}
+th{background:var(--blue);color:#fff;text-align:left;padding:12px;font-size:13px}td{padding:12px;border-top:1px solid #eef2f6;font-size:14px}
+.badge{padding:3px 10px;border-radius:12px;font-size:12px;font-weight:700}.free{background:#e6f4ea;color:var(--green)}.hold{background:#fef3e2;color:var(--orange)}.retail{background:#e8eef7;color:var(--blue)}
+section{display:none}section.active{display:block}
+input,select{padding:10px 14px;border:1px solid #d5e0ea;border-radius:10px;margin:0 8px 14px 0}
+.login{max-width:380px;margin:60px auto;background:#fff;padding:32px;border-radius:16px;box-shadow:0 8px 30px rgba(0,44,95,.15);text-align:center}
+.login input{width:100%;margin:8px 0}.login button{width:100%;background:var(--blue);color:#fff;border:0;padding:13px;border-radius:10px;font-weight:700;cursor:pointer}
+.hidden{display:none}
+</style></head><body>
+
+<div id="loginScreen" class="login">
+<h2 style="color:var(--blue)">PATEL HYUNDAI</h2><p style="color:var(--muted);margin:6px 0 18px">Stock Management<br>Bhavnagar | Botad | Mahuva</p>
+<input placeholder="Email (placeholder)"><input type="password" placeholder="Password (placeholder)">
+<button onclick="document.getElementById('loginScreen').classList.add('hidden');document.getElementById('app').classList.remove('hidden')">Login (Demo)</button>
+<p style="font-size:12px;color:var(--muted);margin-top:12px">Login placeholder — Supabase login/rules will connect later.</p>
+</div>
+
+<div id="app" class="hidden">
+<header><div><h1>PATEL HYUNDAI</h1><p>Stock Management &nbsp;•&nbsp; Bhavnagar | Botad | Mahuva</p></div><div>7575005020</div></header>
+<div class="sample">⚠️ SAMPLE DATA — Demo only. Live Google Sheet data will connect later.</div>
+<nav>
+<button class="active" onclick="show('dashboard',this)">Dashboard</button>
+<button onclick="show('stock',this)">Stock</button>
+<button onclick="show('price',this)">Price List</button>
+<button onclick="show('holds',this)">Holds</button>
+<button onclick="show('retail',this)">Retail</button>
+</nav>
+<main>
+<section id="dashboard" class="active">
+<div class="cards">
+<div class="card"><h3>Total Stock</h3><div class="num">42</div><p>Sample</p></div>
+<div class="card"><h3>Free Stock</h3><div class="num">31</div><p>Sample</p></div>
+<div class="card"><h3>On Hold</h3><div class="num">7</div><p>Sample</p></div>
+<div class="card"><h3>Retail (Month)</h3><div class="num">18</div><p>Sample</p></div>
+</div>
+<table><tr><th>Location</th><th>Stock</th><th>Free</th><th>Hold</th></tr>
+<tr><td>Bhavnagar</td><td>24</td><td>18</td><td>4</td></tr>
+<tr><td>Botad</td><td>10</td><td>7</td><td>2</td></tr>
+<tr><td>Mahuva</td><td>8</td><td>6</td><td>1</td></tr></table>
+</section>
+
+<section id="stock">
+<input placeholder="Search model / chassis..." oninput="filterTable(this,'stockTable')">
+<select><option>All Locations</option><option>Bhavnagar</option><option>Botad</option><option>Mahuva</option></select>
+<table id="stockTable"><tr><th>Model</th><th>Variant</th><th>Colour</th><th>Chassis (Sample)</th><th>Location</th><th>Status</th></tr>
+<tr><td>CRETA</td><td>SX(O) Petrol</td><td>Atlas White</td><td>SAMPLE001</td><td>Bhavnagar</td><td><span class="badge free">FREE</span></td></tr>
+<tr><td>VENUE</td><td>SX Turbo</td><td>Titan Grey</td><td>SAMPLE002</td><td>Botad</td><td><span class="badge hold">HOLD</span></td></tr>
+<tr><td>EXTER</td><td>SX AMT</td><td>Khaki</td><td>SAMPLE003</td><td>Mahuva</td><td><span class="badge free">FREE</span></td></tr>
+<tr><td>i20</td><td>Asta IVT</td><td>Starry Night</td><td>SAMPLE004</td><td>Bhavnagar</td><td><span class="badge free">FREE</span></td></tr>
+<tr><td>AURA</td><td>SX CNG</td><td>Polar White</td><td>SAMPLE005</td><td>Bhavnagar</td><td><span class="badge hold">HOLD</span></td></tr>
+</table></section>
+
+<section id="price">
+<table><tr><th>Model</th><th>Variant</th><th>Ex-Showroom (Sample)</th></tr>
+<tr><td>CRETA</td><td>SX(O) Petrol</td><td>₹ 0,00,000 *</td></tr>
+<tr><td>VENUE</td><td>SX Turbo</td><td>₹ 0,00,000 *</td></tr>
+<tr><td>EXTER</td><td>SX AMT</td><td>₹ 0,00,000 *</td></tr></table>
+<p style="margin-top:10px;color:var(--muted)">* Sample price — live price list will connect from Sheet later.</p>
+</section>
+
+<section id="holds">
+<table><tr><th>Model</th><th>Chassis</th><th>Held By</th><th>Customer</th><th>Date</th></tr>
+<tr><td>VENUE</td><td>SAMPLE002</td><td>Sample Executive</td><td>Sample Customer</td><td>22-12-2026</td></tr>
+<tr><td>AURA</td><td>SAMPLE005</td><td>Sample Executive</td><td>Sample Customer</td><td>22-12-2026</td></tr></table>
+</section>
+
+<section id="retail">
+<table><tr><th>Model</th><th>Chassis</th><th>Customer</th><th>Executive</th><th>Retail Date</th></tr>
+<tr><td>CRETA</td><td>SAMPLE101</td><td>Sample Customer</td><td>Sample Executive</td><td>20-12-2026</td></tr>
+<tr><td>i20</td><td>SAMPLE102</td><td>Sample Customer</td><td>Sample Executive</td><td>21-12-2026</td></tr></table>
+</section>
+</main></div>
+<script>
+function show(id,btn){document.querySelectorAll('section').forEach(s=>s.classList.remove('active'));document.getElementById(id).classList.add('active');document.querySelectorAll('nav button').forEach(b=>b.classList.remove('active'));btn.classList.add('active')}
+function filterTable(input,id){let q=input.value.toLowerCase();document.querySelectorAll('#'+id+' tr').forEach((r,i)=>{if(i)r.style.display=r.textContent.toLowerCase().includes(q)?'':'none'})}
+</script></body></html>
