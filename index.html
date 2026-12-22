@@ -2182,7 +2182,7 @@ body{background:#F5F8FC!important;color:#1D2733!important}
 </section>
 <section class="view" id="view-stock">
  <div class="page-head stock-page-head"><div><div class="breadcrumb">← Dashboard</div><div class="eyebrow">PATEL HYUNDAI</div><h1 id="stockPageTitle">Stock Register</h1><div class="subtitle" id="stockPageSubtitle">Patel Hyundai · Live operational workspace</div></div><div class="stock-page-actions"><button class="btn stock-refresh-button" type="button" onclick="toast('Stock refreshed')">⟳ &nbsp;Refresh</button><button class="btn" type="button" id="stockPrintPdfButton" onclick="window.openStockPrintPreview?.()">Print / PDF</button><button class="btn" type="button" id="stockExportExcelButton" onclick="window.exportStockRegisterExcel?.()">↓ &nbsp;Save as Excel</button></div></div>
- <div class="toolbar stock-toolbar"><div class="search stock-search"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="m16 16 5 5"/></svg><input placeholder="Search chassis, model, variant, colour, customer..." id="stockSearch"></div><div class="stock-filter-grid"><label class="stock-filter-control" style="display:none"><span>Department</span><select id="stockDepartmentFilter"><option>All Accessible Departments</option></select></label><label class="stock-filter-control"><span>Stock Status</span><select id="stockStatusFilter"><option value="All">All Statuses</option><option value="In Transit">In Transit</option><option value="Received / In Stock">Received / In Stock</option><option value="Delivered">Delivered</option></select></label><label class="stock-filter-control"><span>Stock Stage</span><select id="stockStageFilter"><option value="All" selected>All Records</option><option value="OPEN">OPEN</option><option value="ALLOTED">ALLOTED</option><option value="HOLD">HOLD</option><option value="DEALER">DEALER</option><option value="BILLING DONE">BILLING DONE</option><option value="DEMO">DEMO</option></select></label></div></div>
+ <div class="toolbar stock-toolbar"><div class="search stock-search"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="m16 16 5 5"/></svg><input placeholder="Search chassis, model, variant, colour, customer" id="stockSearch" value="" autocomplete="off" autocapitalize="off" spellcheck="false"></div><div class="stock-filter-grid"><label class="stock-filter-control" style="display:none"><span>Department</span><select id="stockDepartmentFilter"><option>All Accessible Departments</option></select></label><label class="stock-filter-control"><span>Stock Status</span><select id="stockStatusFilter"><option value="All">All Statuses</option><option value="In Transit">In Transit</option><option value="Received / In Stock">Received / In Stock</option><option value="Delivered">Delivered</option></select></label><label class="stock-filter-control"><span>Stock Stage</span><select id="stockStageFilter"><option value="All" selected>All Records</option><option value="OPEN">OPEN</option><option value="ALLOTED">ALLOTED</option><option value="HOLD">HOLD</option><option value="DEALER">DEALER</option><option value="BILLING DONE">BILLING DONE</option><option value="DEMO">DEMO</option></select></label></div></div>
  <div class="card"><div class="card-head"><div class="card-title">0 records · Add or import stock to begin</div><button class="btn primary small" id="addVehicle">＋ Add Vehicle</button></div><div class="card-body" id="vehicleForm" style="display:none"><div class="form-grid"><div class="field" id="stockNewVehicleDepartmentWrap"><label>Department</label><select id="stockDepartmentForNewVehicle" class="field"></select></div><div class="field"><label>Chassis Number</label><input placeholder="Enter chassis number"></div><div class="field"><label>Excel Number</label><input></div><div class="field"><label>Model</label><input></div><div class="field"><label>Variant</label><input></div><div class="field"><label>Seating</label><input></div><div class="field"><label>Colour</label><input></div><div class="field"><label>Manufacturing Year</label><input></div><div class="field"><label>OEM Invoice Date</label><input type="date"></div><div class="field"><label>Engine Number</label><input></div><div class="field"><label>SC Name</label><input></div><div class="field"><label>Customer Name</label><input></div><div class="field"><label>Status</label><select><option>Received / In Stock</option><option>Delivered</option></select></div><div class="field"><label>Stage</label><select><option>OPEN</option><option>HOLD</option><option>ALLOTED</option></select></div><div class="field"><label>Place</label><input></div></div><div style="text-align:right;margin-top:14px"><button class="btn primary" onclick="toast('Demo only — connect database to save')">Save Vehicle</button></div></div>
  <div class="table-wrap"><table id="stockTable"><thead><tr><th>HOLD / ACTIONS</th><th>SR.NO</th><th>MODEL</th><th>VARIENTS</th><th>SEATING</th><th>COLOR</th><th>MFG YEAR</th><th>OEM INVOICE DATE</th><th>CHASSIS NUMBER</th><th>ENGINE NUMBER</th><th>STATUS</th><th>PLACE</th><th>AGEING</th><th>STAGE</th><th>SC NAME</th><th>CUSTOMER NAME</th><th>ALLOTED DATE</th><th>ALLOTED AGEING</th></tr></thead><tbody><tr><td colspan="19" class="empty">No stock records yet. Import the STOCK worksheet to begin.</td></tr></tbody></table></div></div>
 </section>
@@ -4599,9 +4599,21 @@ setInterval(setDashboard,30000);
 #view-stock .stock-filter-control select{height:34px!important;min-height:34px!important;padding:4px 24px 4px 8px!important;font-size:12px!important;border-radius:8px!important}
 #view-stock .card:has(#stockTable){overflow:hidden}
 #view-stock .card:has(#stockTable)>.card-head{padding:9px 12px!important;min-height:0!important}
-#stockScrollTop{overflow-x:auto;overflow-y:hidden;height:14px;background:#eef4fb;border-bottom:1px solid #d7e2ef;scrollbar-width:thin}
+#view-stock .page-head{margin:0 0 6px!important;padding:0!important;min-height:0!important}
+#view-stock .page-head .breadcrumb,#view-stock .page-head .eyebrow,#view-stock .page-head .subtitle{display:none!important}
+#view-stock .page-head h1{font-size:20px!important;margin:0!important;line-height:1.15!important}
+#liveStockLinkBox{display:none!important}
+#view-stock .stock-toolbar{display:block!important;padding:7px 9px!important;margin:0 0 6px!important}
+#view-stock .stock-search{width:100%!important;margin:0 0 6px!important}
+#view-stock .stock-filter-grid{width:100%!important}
+#view-stock .card:has(#stockTable){margin:0!important}
+#view-stock .card:has(#stockTable)>.card-head{display:none!important}
+#stockScrollTop{overflow-x:auto;overflow-y:hidden;height:24px;background:#dbe8f7;border-bottom:1px solid #b9cde6;scrollbar-width:auto;scrollbar-color:#0756c8 #dbe8f7}
+#stockScrollTop::-webkit-scrollbar,#stockScrollBottom::-webkit-scrollbar,#view-stock .table-wrap::-webkit-scrollbar{height:20px;width:14px}
+#stockScrollTop::-webkit-scrollbar-thumb,#stockScrollBottom::-webkit-scrollbar-thumb,#view-stock .table-wrap::-webkit-scrollbar-thumb{background:#0756c8;border-radius:10px;border:3px solid #dbe8f7}
+#stockScrollTop::-webkit-scrollbar-track,#stockScrollBottom::-webkit-scrollbar-track,#view-stock .table-wrap::-webkit-scrollbar-track{background:#dbe8f7}
 #stockScrollTop>div{height:1px}
-#view-stock .table-wrap{overflow:auto!important;max-height:calc(100dvh - 255px)!important;min-height:320px!important;scrollbar-width:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch}
+#view-stock .table-wrap{overflow:auto!important;max-height:calc(100dvh - 215px)!important;scrollbar-color:#0756c8 #dbe8f7;min-height:320px!important;scrollbar-width:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch}
 #view-stock #stockTable{table-layout:fixed!important;width:max-content!important;min-width:0!important;font-size:12px!important;border-collapse:separate!important;border-spacing:0!important}
 #view-stock #stockTable th{position:sticky!important;top:0;z-index:5;background:#002c5f!important;color:#fff!important;padding:6px 7px!important;font-size:10.5px!important;line-height:1.25!important;white-space:normal!important;overflow-wrap:normal!important;word-break:normal!important;overflow:visible!important;text-overflow:clip!important;min-width:0!important;max-width:none!important;border:1px solid #7f96b3!important;vertical-align:middle}
 #view-stock #stockTable td{padding:5px 7px!important;line-height:1.3!important;white-space:normal!important;overflow:visible!important;text-overflow:clip!important;min-width:0!important;max-width:none!important;vertical-align:top;border:1px solid #dbe3ec!important;background:#fff}
@@ -4609,7 +4621,9 @@ setInterval(setDashboard,30000);
 #view-stock #stockTable tbody tr:hover td{background:#e3efff!important}
 .stock-cell{display:block;overflow:visible;overflow-wrap:break-word;word-break:normal;line-height:1.3}
 .stock-cell.nowrap{white-space:nowrap;overflow:visible;text-overflow:clip;font-variant-numeric:tabular-nums}
-#stockScrollBottom{display:flex;align-items:center;gap:6px;flex-wrap:wrap;padding:7px 9px;background:#f7faff;border-top:1px solid #d7e2ef;font-size:12px;color:#40536a}
+#stockScrollBottom{overflow-x:auto;overflow-y:hidden;height:24px;background:#dbe8f7;border-top:1px solid #b9cde6;scrollbar-width:auto;scrollbar-color:#0756c8 #dbe8f7}
+#stockScrollBottom>div{height:1px}
+#stockScrollInfo{display:block;padding:3px 9px;font-size:11.5px;font-weight:700;color:#40536a;background:#f7faff}
 #stockScrollBottom button{border:1px solid #c7d5e6;background:#fff;border-radius:8px;padding:6px 10px;font-weight:750;color:#123d70;cursor:pointer}
 #stockScrollBottom .stock-scroll-info{margin-left:auto;font-weight:700}
 @media(max-width:760px){
@@ -4635,6 +4649,9 @@ var $=function(id){return document.getElementById(id)};
 var norm=function(v){return String(v||'').toLowerCase().replace(/[^a-z0-9]+/g,' ').trim()};
 var busy=false,lastSig='';
 function ensureUi(){
+ var search=$('stockSearch');if(search){search.placeholder='Search chassis, model, variant, colour, customer';search.autocomplete='off';if(!search.dataset.cleared){search.dataset.cleared='1';search.value=''}}
+ var banner=$('liveStockLinkBox');if(banner)banner.remove();
+ var add=$('addVehicle'),acts=document.querySelector('#view-stock .stock-page-actions');if(add&&acts&&add.parentNode!==acts)acts.appendChild(add);
  var grid=document.querySelector('#view-stock .stock-filter-grid');
  if(grid){
   [['stockModelFilter','Model'],['stockVariantFilter','Variant'],['stockColourFilter','Colour'],['stockExecutiveFilter','Executive']].forEach(function(x){
@@ -4647,17 +4664,14 @@ function ensureUi(){
   top.addEventListener('scroll',function(){if(Math.abs(wrap.scrollLeft-top.scrollLeft)>1)wrap.scrollLeft=top.scrollLeft});
   wrap.addEventListener('scroll',function(){if(Math.abs(top.scrollLeft-wrap.scrollLeft)>1)top.scrollLeft=wrap.scrollLeft});
  }
+ var oldBar=$('stockScrollBottom');if(oldBar&&oldBar.querySelector('button'))oldBar.remove();
  if(!$('stockScrollBottom')){
-  var bar=document.createElement('div');bar.id='stockScrollBottom';
-  bar.innerHTML='<button type="button" data-stock-scroll="left">← Left</button><button type="button" data-stock-scroll="right">Right →</button><button type="button" data-stock-scroll="top">↑ Top</button><button type="button" data-stock-scroll="bottom">Bottom ↓</button><span class="stock-scroll-info" id="stockScrollInfo"></span>';
+  var bar=document.createElement('div');bar.id='stockScrollBottom';bar.setAttribute('aria-label','Stock Register horizontal slider');bar.innerHTML='<div></div>';
   wrap.parentNode.insertBefore(bar,wrap.nextSibling);
-  bar.addEventListener('click',function(e){var b=e.target.closest('[data-stock-scroll]');if(!b)return;var a=b.dataset.stockScroll;
-   if(a==='left')wrap.scrollBy({left:-Math.max(260,wrap.clientWidth*.75),behavior:'smooth'});
-   if(a==='right')wrap.scrollBy({left:Math.max(260,wrap.clientWidth*.75),behavior:'smooth'});
-   if(a==='top')wrap.scrollTo({top:0,behavior:'smooth'});
-   if(a==='bottom')wrap.scrollTo({top:wrap.scrollHeight,behavior:'smooth'});
-  });
+  bar.addEventListener('scroll',function(){if(Math.abs(wrap.scrollLeft-bar.scrollLeft)>1)wrap.scrollLeft=bar.scrollLeft});
+  wrap.addEventListener('scroll',function(){if(Math.abs(bar.scrollLeft-wrap.scrollLeft)>1)bar.scrollLeft=wrap.scrollLeft});
  }
+ if(!$('stockScrollInfo')){var info=document.createElement('span');info.id='stockScrollInfo';var b2=$('stockScrollBottom');if(b2)b2.parentNode.insertBefore(info,b2.nextSibling)}
  ['stockModelFilter','stockVariantFilter','stockColourFilter','stockExecutiveFilter','stockLocationFilter'].forEach(function(id){
   var el=$(id);if(el&&!el.dataset.layoutBound){el.dataset.layoutBound='1';el.addEventListener('change',function(){apply(true)})}
  });
@@ -4690,7 +4704,7 @@ function widthFor(header,maxLen,mobile){
  if(/stock age|sign age|ageing|key number/.test(h))return mobile?58:66;
  if(/code|number|no$/.test(h))return mobile?76:90;
  if(h==='my'||/mfg/.test(h))return mobile?52:60;
- return Math.max(mobile?68:80,Math.min(mobile?118:148,Math.ceil(maxLen*(mobile?6.2:6.8))+18));
+ return Math.max(mobile?76:92,Math.min(mobile?118:148,Math.ceil(maxLen*(mobile?6.2:6.8))+18));
 }
 function apply(force){
  if(busy)return;var ui=ensureUi();if(!ui)return;
@@ -4729,8 +4743,8 @@ function apply(force){
    var useful=0,maxLen=h.length;
    dataRows.forEach(function(r){var v=String(r[j]||'').trim();if(v&&v!=='—'&&v!=='#N/A')useful++;maxLen=Math.max(maxLen,Math.min(v.length,34))});
    var generic=/^column \d+$/i.test(h);
-   if(!useful||generic)return mobile?68:80;
-   return widthFor(h,maxLen,mobile);
+   if(!useful||generic)return mobile?76:92;
+   return Math.max(j===1?(mobile?84:100):0,widthFor(h,maxLen,mobile));
   });
   var old=table.querySelector('colgroup');if(old)old.remove();
   var cg=document.createElement('colgroup');
@@ -4747,7 +4761,7 @@ function apply(force){
     td.textContent='';td.appendChild(div);
    });
   });
-  var top=$('stockScrollTop');if(top&&top.firstChild)top.firstChild.style.width=table.style.width;
+  var top=$('stockScrollTop');if(top&&top.firstChild)top.firstChild.style.width=table.style.width;var bot=$('stockScrollBottom');if(bot&&bot.firstChild)bot.firstChild.style.width=table.style.width;
   lastSig=sig;
   updateInfo(visible,dataRows.length);
  }finally{busy=false}
@@ -4757,7 +4771,7 @@ function updateInfo(visible,total){
  var trs=Array.from(document.querySelectorAll('#stockTable tbody tr'));
  if(total==null)total=trs.length;
  if(visible==null)visible=trs.filter(function(tr){return tr.style.display!=='none'}).length;
- info.textContent=visible+' / '+total+' records · Side scroll માટે ઉપર/નીચે bar અથવા Left–Right button';
+ info.textContent=visible+' / '+total+' records';
 }
 function schedule(){setTimeout(function(){apply(false)},60)}
 window.addEventListener('patel:stock-updated',schedule);
