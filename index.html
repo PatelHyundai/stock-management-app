@@ -2965,6 +2965,7 @@ function printSavedQuote(i){const q=quoteRecords[i];if(!q)return;q.prints=(q.pri
 let editingQuoteIndex=null;
 function saveQuote(printAfter){
  const q=getQuotePayload();if(!q)return null;
+ const wasEditing=editingQuoteIndex!==null&&!!quoteRecords[editingQuoteIndex];
  let savedIndex=0;
  if(editingQuoteIndex!==null&&quoteRecords[editingQuoteIndex]){
   const old=quoteRecords[editingQuoteIndex];
@@ -2979,6 +2980,7 @@ function saveQuote(printAfter){
  editingQuoteIndex=null;
  const saveBtn=document.getElementById('saveQuote');if(saveBtn)saveBtn.textContent='Save Quotation';
  saveRecords();renderQuoteManagement();updateQuoteNumber();
+ window.patelAudit?.('Quotation',wasEditing?'EDIT':'CREATE',(q.no||'')+(q.customer?' · '+q.customer:''));
  if(printAfter)printSavedQuote(savedIndex);
  return savedIndex;
 }
@@ -3032,6 +3034,7 @@ function deleteSavedQuote(i){
  if(editingQuoteIndex===i)editingQuoteIndex=null;
  else if(editingQuoteIndex!==null&&editingQuoteIndex>i)editingQuoteIndex--;
  saveRecords();renderQuoteManagement();updateQuoteNumber();
+ window.patelAudit?.('Quotation','DELETE',(q.no||'')+(q.customer?' · '+q.customer:''));
  toast('Quotation deleted.');
 }
 window.deleteSavedQuote=deleteSavedQuote;
@@ -3361,11 +3364,11 @@ quoteDiscounts.addEventListener('change',calc);
         const {error:uErr}=await client.auth.updateUser({password:passEl.value});
         if(uErr)throw uErr;
         history.replaceState(null,'',location.pathname);
-        unlock(data.session.user);return;
+        unlock(data.session.user);window.patelAudit?.('Login','LOGIN',email);return;
       }
       const {data,error}=await client.auth.signInWithPassword({email:email,password:passEl.value});
       if(error)throw error;
-      await check(data.session);
+      if(await check(data.session))window.patelAudit?.('Login','LOGIN',email);
     }catch(err){msg.textContent=err.message||'Login failed. Please try again.';}
     finally{btn.disabled=false;}
   });
@@ -3469,8 +3472,21 @@ const KEY='patel_hyundai_clean_workspace_v1';
 const read=()=>{try{return JSON.parse(localStorage.getItem(KEY)||'{}')}catch(e){return{}}};
 const write=d=>localStorage.setItem(KEY,JSON.stringify(d));
 function currentUser(){const t=document.querySelector('.user-name')?.textContent||'';return t.trim()||'Rakesh Anjara'}
-function audit(module,action,ref){const u=currentUser();if(/rakesh\s*anjara/i.test(u))return;const d=read();d.audit=d.audit||[];d.audit.unshift({at:new Date().toISOString(),user:u,module,action,ref:ref||'',status:'Saved'});write(d);renderAudit()}
-window.patelAudit=audit;
+function auditAllowed(a){if(!a||/rakesh\s*anjara/i.test(a.user||''))return false;const m=String(a.module||'').toLowerCase(),x=String(a.action||'').toUpperCase();
+ if((m==='login'||m==='auth')&&x==='LOGIN')return true;
+ if(m.includes('quotation')&&['CREATE','EDIT','DELETE'].includes(x))return true;
+ if((m.includes('order')||m.includes('otf'))&&['CREATE','EDIT','DELETE'].includes(x))return true;
+ return false}
+function audit(module,action,ref,userOverride){const u=userOverride||currentUser();if(/rakesh\s*anjara/i.test(u))return;
+ const m=String(module||'').toLowerCase();let act=String(action||'').toUpperCase();let mod=module;
+ if(m==='login'||m==='auth'){mod='Login';act='LOGIN'}
+ else if(m.includes('quotation'))mod='Quotation';
+ else if(m.includes('order')||m.includes('otf'))mod='Order Book';
+ if(act==='UPDATE'||act==='SAVE CHANGES')act='EDIT';if(act==='SAVE'||act==='CREATED')act='CREATE';if(act==='DELETED')act='DELETE';
+ const entry={at:new Date().toISOString(),user:u,module:mod,action:act,ref:ref||'',status:'Saved'};
+ if(!auditAllowed(entry))return;
+ const d=read();d.audit=(d.audit||[]).filter(auditAllowed);d.audit.unshift(entry);write(d);renderAudit()}
+window.patelAudit=audit;window.patelAuditAllowed=auditAllowed;
 // 2 Employees: create / edit by name / permission / reset password / status / delete
 const EMP_MODULES=['Dashboard','Stock Register','Hold Register','Quotation','Quotation Management','Order Book','Order Book Management','Price List','Employee Management','Audit History','Retail Register','Excel Upload','Backup & Restore','Change Password'];
 const EMP_ROLES=['Super Admin','Admin','General Manager','Manager','Accountant','HR','DMS','Executive','Reception','Driver'];
@@ -3597,7 +3613,7 @@ $('svEmployeeSearch')?.addEventListener('input',renderEmployees);
 $('svEmployeeDesignationFilter')?.addEventListener('change',renderEmployees);
 $('svEmployeeCityFilter')?.addEventListener('change',renderEmployees);
 // 6 Audit render (Rakesh excluded at save; also filter old)
-function renderAudit(){const view=$('view-audit');if(!view)return;const tb=view.querySelector('tbody');if(!tb)return;const rows=(read().audit||[]).filter(a=>!/rakesh\s*anjara/i.test(a.user||''));
+function renderAudit(){const d=read();const rows=(d.audit||[]).filter(auditAllowed);if((d.audit||[]).length!==rows.length){d.audit=rows;write(d)}const view=$('view-audit');if(!view)return;const tb=view.querySelector('tbody');if(!tb)return;
  tb.innerHTML=rows.length?rows.map(a=>`<tr><td>${esc(new Date(a.at).toLocaleString('en-IN'))}</td><td>${esc(a.user)}</td><td>—</td><td>${esc(a.module)}</td><td>${esc(a.action)}</td><td>${esc(a.ref)}</td><td>${esc(a.status)}</td><td>Saved</td></tr>`).join(''):'<tr><td colspan="8" class="empty">No activity records yet. Rakesh Anjara activity is not saved in audit.</td></tr>';
  const desc=view.querySelector('.card-desc');if(desc)desc.textContent=rows.length+' activity records';}
 // 3 Order Book quotation search from all dept stores + legacy
@@ -3608,7 +3624,7 @@ function searchQuotes(){const q=($('otfPhoneSearch')?.value||'').trim().toLowerC
  const qd=q.replace(/\D/g,'').replace(/^91(?=\d{10}$)/,'');const rows=allQuotes().filter(x=>{if(!q)return true;const pd=String(x.phone||x.mobile||'').replace(/\D/g,'').replace(/^91(?=\d{10}$)/,'');if(qd&&pd.includes(qd))return true;return [x.no,x.customer,x.phone,x.mobile,x.vehicle,x.model,x.variant].some(v=>String(v||'').toLowerCase().includes(q))});
  box.innerHTML=rows.length?rows.map((x,i)=>`<div class="notice" style="margin:8px 0;display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap"><span><b>${esc(x.no||'Quotation')}</b> · ${esc(x.customer||'')} · ${esc(x.phone||'')} · ${esc(x.vehicle||x.model||'')}</span><button class="btn small primary" type="button" data-select-quote="${i}">Select</button></div>`).join(''):'<div class="notice">No quotation found. Save a quotation first, then search by mobile, name or quotation number.</div>';
  box.querySelectorAll('[data-select-quote]').forEach(b=>b.onclick=()=>{const x=rows[+b.dataset.selectQuote];const sel=$('otfSelectedQuote');if(sel){sel.hidden=false;sel.innerHTML=`<b>Selected:</b> ${esc(x.no||'')} · ${esc(x.customer||'')} · ${esc(x.phone||'')} · ${esc(x.vehicle||x.model||'')}`}
-  const set=(id,v)=>{const el=$(id);if(el&&v)el.value=v};set('otfCustomerName',x.customer);set('otfCustomerPhone',x.phone||x.mobile);set('otfAddress',x.address);set('otfCustomerGstin',x.customerGstin);set('otfEmail',x.email);set('otfExternalModel',x.model);set('otfExternalVariant',x.variant);set('otfExternalColour',x.colour);audit('Order Book','SELECT QUOTATION',x.no||'');});}
+  const set=(id,v)=>{const el=$(id);if(el&&v)el.value=v};set('otfCustomerName',x.customer);set('otfCustomerPhone',x.phone||x.mobile);set('otfAddress',x.address);set('otfCustomerGstin',x.customerGstin);set('otfEmail',x.email);set('otfExternalModel',x.model);set('otfExternalVariant',x.variant);set('otfExternalColour',x.colour);});}
 $('otfSearchQuotes')?.addEventListener('click',searchQuotes);
 $('otfPhoneSearch')?.addEventListener('input',searchQuotes);
 $('otfPhoneSearch')?.addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();searchQuotes()}});
@@ -3633,7 +3649,7 @@ $('svChangePasswordForm')?.addEventListener('submit',async e=>{e.preventDefault(
  if(client?.auth?.updateUser){const {error}=await client.auth.updateUser({password:np});err.textContent=error?error.message:'Password changed successfully.';if(!error)audit('Change Password','UPDATE','');}
  else err.textContent='Password service ready છે — login session refresh કરીને ફરી try કરો.';},true);
 // 10 Backup / restore local JSON (works without backend)
-window.appBackup=function(){const data={app:'Patel Hyundai Stock Management',exportedAt:new Date().toISOString(),workspace:read(),quotes:allQuotes(),employees:employees(),audit:(read().audit||[]).filter(a=>!/rakesh\s*anjara/i.test(a.user||''))};
+window.appBackup=function(){const data={app:'Patel Hyundai Stock Management',exportedAt:new Date().toISOString(),workspace:read(),quotes:allQuotes(),employees:employees(),audit:(read().audit||[]).filter(a=>window.patelAuditAllowed?window.patelAuditAllowed(a):!/rakesh\s*anjara/i.test(a.user||''))};
  const blob=new Blob([JSON.stringify(data,null,2)],{type:'application/json'});const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='patel-hyundai-backup.json';a.click();URL.revokeObjectURL(a.href);audit('Backup','EXPORT','patel-hyundai-backup.json');if(window.toast)toast('Backup downloaded');};
 window.appRestore=function(){const f=$('backupZipFile')?.files?.[0]||$('backupExcelFiles')?.files?.[0];if(!f){alert('Select backup file first');return}
  f.text().then(t=>{try{const data=JSON.parse(t);if(data.workspace)write(data.workspace);renderEmployees();renderAudit();renderRetail();alert('Restore complete')}catch(e){alert('Restore file format not supported here. Use backup JSON downloaded from this app.')}});};
@@ -3642,8 +3658,53 @@ document.addEventListener('click',e=>{const b=e.target.closest('[data-page="orde
  const page=b.dataset.page==='order-book'?'view-otf-order-book':'view-order-book-management';
  document.querySelectorAll('.view').forEach(v=>v.classList.toggle('active',v.id===page));
  document.querySelectorAll('.nav-item').forEach(n=>n.classList.toggle('active',n===b));searchQuotes();});
-document.addEventListener('click',e=>{const b=e.target.closest('button');if(b&&!/rakesh\s*anjara/i.test(currentUser()))audit(document.querySelector('.view.active h1')?.textContent||'App','CLICK',b.textContent.trim().slice(0,60))});
-function init(){renderEmployees();renderAudit();renderStockPlaceholder();renderRetail();singleUpload();
+// Order Book local register: actual save / edit / delete (audit hooks below)
+let editingOrderId=null;
+function orderBooks(){const d=read();return Array.isArray(d.orderBooks)?d.orderBooks:[]}
+function saveOrderBooks(list){const d=read();d.orderBooks=list;write(d)}
+function renderOrderBooks(){const tb=$('otfManagementRows');if(!tb)return;
+ const q=($('otfManagementSearch')?.value||'').trim().toLowerCase(),st=$('otfManagementStatus')?.value||'';
+ const all=orderBooks();const rows=all.filter(o=>(!st||o.status===st)&&(!q||[o.no,o.customer,o.phone,o.vehicle,o.chassis].some(v=>String(v||'').toLowerCase().includes(q))));
+ tb.innerHTML=rows.length?rows.map(o=>`<tr><td><b>${esc(o.no)}</b></td><td>${esc(new Date(o.at).toLocaleString('en-IN'))}</td><td>${esc(o.executive||'')}</td><td>${esc(o.customer)}</td><td>${esc(o.phone||'—')}</td><td>${esc(o.vehicle||'—')}</td><td>${esc(o.chassis||'—')}</td><td>₹${Number(o.amount||0).toLocaleString('en-IN')}</td><td>${esc(o.department||'Personal')}</td><td><span class="pill green">${esc(o.status||'BOOKED')}</span></td><td><div style="display:flex;gap:4px;flex-wrap:wrap"><button class="btn small" type="button" data-order-edit="${esc(o.id)}">Edit</button><button class="btn small danger" type="button" data-order-delete="${esc(o.id)}">Delete</button></div></td></tr>`).join('')
+ :'<tr><td colspan="11" class="empty">No order book records yet.</td></tr>';
+ const c=$('otfManagementCount');if(c)c.textContent=rows.length+' Records';}
+function collectOrderFields(){const fields={};document.querySelectorAll('#view-otf-order-book input,#view-otf-order-book textarea,#view-otf-order-book select').forEach(el=>{if(el.id&&el.type!=='search')fields[el.id]=el.value});return fields}
+function saveOrderBook(){const f=collectOrderFields();const statusEl=$('otfFormStatus');
+ const customer=(f.otfCustomerName||'').trim(),phone=(f.otfCustomerPhone||'').trim();
+ if(!customer){if(statusEl)statusEl.textContent='પહેલા quotation select કરો, પછી Order Book save થશે.';if(window.toast)toast('Select a quotation first');return null}
+ const list=orderBooks();const vehicle=[f.otfExternalModel,f.otfExternalVariant].filter(Boolean).join(' · ');
+ let rec;
+ if(editingOrderId){const i=list.findIndex(o=>String(o.id)===String(editingOrderId));if(i<0)editingOrderId=null;
+  else{rec={...list[i],customer,phone,vehicle,chassis:f.otfChassisInput||f.otfExternalChassis||'',amount:Number(f.otfBookingAmount||0),fields:f};list[i]=rec}}
+ if(!rec){rec={id:'otf-'+Date.now(),no:'OTF-'+String(list.length+1).padStart(4,'0'),at:new Date().toISOString(),executive:currentUser(),customer,phone,vehicle,chassis:f.otfChassisInput||f.otfExternalChassis||'',amount:Number(f.otfBookingAmount||0),department:f.otfExternalDepartment||'Personal',status:'BOOKED',fields:f};list.unshift(rec)}
+ const wasEditing=!!editingOrderId;editingOrderId=null;
+ const btn=$('otfSaveOrder');if(btn)btn.textContent='Save Order Book';
+ saveOrderBooks(list);renderOrderBooks();
+ audit('Order Book',wasEditing?'EDIT':'CREATE',rec.no+' · '+rec.customer);
+ if(statusEl)statusEl.textContent='Order Book '+(wasEditing?'updated':'saved')+': '+rec.no;
+ if(window.toast)toast('Order Book '+(wasEditing?'updated':'saved')+': '+rec.no);
+ const printBtn=$('otfPrintPreview');if(printBtn)printBtn.disabled=false;
+ return rec}
+function editOrderBook(id){const o=orderBooks().find(x=>String(x.id)===String(id));if(!o)return;editingOrderId=o.id;
+ Object.entries(o.fields||{}).forEach(([k,v])=>{const el=$(k);if(el)el.value=v});
+ document.querySelectorAll('.view').forEach(v=>v.classList.toggle('active',v.id==='view-otf-order-book'));
+ const btn=$('otfSaveOrder');if(btn)btn.textContent='Save Changes';
+ const statusEl=$('otfFormStatus');if(statusEl)statusEl.textContent='Editing '+o.no+' — changes કરી Save Changes દબાવો.';
+ window.scrollTo({top:0,behavior:'smooth'})}
+function deleteOrderBook(id){const list=orderBooks();const o=list.find(x=>String(x.id)===String(id));if(!o)return;
+ if(!confirm('Delete order book '+o.no+' for '+o.customer+'?'))return;
+ saveOrderBooks(list.filter(x=>String(x.id)!==String(id)));if(String(editingOrderId)===String(id))editingOrderId=null;
+ renderOrderBooks();audit('Order Book','DELETE',o.no+' · '+o.customer);
+ if(window.toast)toast('Order Book deleted: '+o.no)}
+$('otfSaveOrder')?.addEventListener('click',saveOrderBook);
+$('otfSavePrintOrder')?.addEventListener('click',()=>{if(saveOrderBook()&&window.toast)toast('Order Book saved. Print preview ready.')});
+$('otfManagementSearch')?.addEventListener('input',renderOrderBooks);
+$('otfManagementStatus')?.addEventListener('change',renderOrderBooks);
+$('otfManagementRefresh')?.addEventListener('click',renderOrderBooks);
+document.addEventListener('click',e=>{const ed=e.target.closest('[data-order-edit]'),del=e.target.closest('[data-order-delete]');
+ if(ed)editOrderBook(ed.dataset.orderEdit);if(del)deleteOrderBook(del.dataset.orderDelete)});
+window.PatelOrderBooks={render:renderOrderBooks,save:saveOrderBook,edit:editOrderBook,remove:deleteOrderBook,list:orderBooks};
+function init(){renderEmployees();renderAudit();renderOrderBooks();renderStockPlaceholder();renderRetail();singleUpload();
  const t=$('otfPageTitle');if(t)t.textContent='Order Book';
  const mt=document.querySelector('#view-order-book-management h1');if(mt)mt.textContent='Order Book Management';}
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',init);else init();
@@ -4340,7 +4401,7 @@ window.appBackup=async function(){
       ['05_Stock_Holds.'+ext,holdRows,'Stock Holds'],
       ['06_Price_List.'+ext,price,'Price List'],
       ['07_Employees.'+ext,d.employees||[],'Employees'],
-      ['08_Audit_History.'+ext,(d.audit||[]).filter(function(a){return !/rakesh\s*anjara/i.test(a.user||'')}),'Audit History'],
+      ['08_Audit_History.'+ext,(d.audit||[]).filter(function(a){return window.patelAuditAllowed?window.patelAuditAllowed(a):!/rakesh\s*anjara/i.test(a.user||'')}),'Audit History'],
       ['09_Excel_Upload_History.'+ext,d.importHistory||[],'Upload History']
     ];
     var summary=datasets.map(function(x){return{File:x[0],Records:x[1].length,ExportedAt:new Date().toISOString(),StockSource:s.source||'No live/uploaded stock'}});
