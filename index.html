@@ -2193,9 +2193,9 @@ body{background:#F5F8FC!important;color:#1D2733!important}
 
 </section>
 <section class="view" id="view-audit">
- <div class="page-head"><div><div class="breadcrumb">← Dashboard</div><div class="eyebrow">PATEL HYUNDAI</div><h1>Audit History</h1><div class="subtitle">Live operational workspace</div></div><button class="btn" onclick="window.PatelBackend?.loadAudit?.().then(()=>toast('Audit history refreshed')).catch(e=>toast(e.message))">⟳ &nbsp;Refresh</button></div>
- <div class="toolbar"><div class="search"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="m16 16 5 5"/></svg><input placeholder="Search employee, chassis, quotation, file, module..."></div><select><option>All actions</option><option>CREATE</option><option>EDIT</option><option>UPDATE</option><option>DELETE</option><option>APPROVE</option><option>EXPORT</option><option>RESTORE</option><option>LOGIN</option><option>LOGOUT</option></select><button class="btn">Export CSV / Excel</button><button class="btn">Print / PDF</button></div>
- <div class="card"><div class="card-head"><div class="card-desc">0 activity records · Activity will appear after integration</div></div><div class="table-wrap"><table><thead><tr><th>Date &amp; Time</th><th>Employee</th><th>Designation</th><th>Module</th><th>Action</th><th>Reference</th><th>Status</th><th>Change Details</th></tr></thead><tbody><tr><td colspan="8" class="empty">No activity records yet.</td></tr></table></div></div>
+ <div class="page-head"><div><div class="breadcrumb">← Dashboard</div><div class="eyebrow">PATEL HYUNDAI</div><h1>Audit History</h1><div class="subtitle">Login, Quotation and Order Book (OTF) activity</div></div><div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn danger" type="button" id="auditClearAll" hidden>Delete All</button><button class="btn" onclick="window.PatelAuditAdmin?.render?.();toast('Audit history refreshed')">⟳ &nbsp;Refresh</button></div></div>
+ <div class="toolbar"><div class="search"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="m16 16 5 5"/></svg><input placeholder="Search employee, chassis, quotation, file, module..."></div><select><option>All actions</option><option>CREATE</option><option>EDIT</option><option>DELETE</option><option>LOGIN</option></select><button class="btn">Export CSV / Excel</button><button class="btn">Print / PDF</button></div>
+ <div class="card"><div class="card-head"><div class="card-desc">0 activity records</div></div><div class="table-wrap"><table><thead><tr><th>Date &amp; Time</th><th>Employee</th><th>Designation</th><th>Module</th><th>Action</th><th>Reference</th><th>Status</th><th>Change Details</th><th>Action</th></tr></thead><tbody><tr><td colspan="9" class="empty">No activity records yet.</td></tr></tbody></table></div></div>
 </section>
 <section class="view" id="view-upload">
  <div class="page-head"><div><div class="breadcrumb">← Dashboard</div><div class="eyebrow">PATEL HYUNDAI</div><h1>Excel Upload</h1><div class="subtitle">Separate stock upload and review for each responsible team</div></div><button class="btn" onclick="window.PatelBackend?.loadImportHistory?.()">⟳ &nbsp;Refresh</button></div>
@@ -3472,6 +3472,7 @@ const KEY='patel_hyundai_clean_workspace_v1';
 const read=()=>{try{return JSON.parse(localStorage.getItem(KEY)||'{}')}catch(e){return{}}};
 const write=d=>localStorage.setItem(KEY,JSON.stringify(d));
 function currentUser(){const t=document.querySelector('.user-name')?.textContent||'';return t.trim()||'Rakesh Anjara'}
+function isSuperAdminUser(){const b=window.PatelBackend;if(b)return b.isSuperAdmin===true||String(b.user?.email||'').toLowerCase()==='anjararakesh98@gmail.com'||b.profile?.designation==='Super Admin';return false}
 function auditAllowed(a){if(!a||/rakesh\s*anjara/i.test(a.user||''))return false;const m=String(a.module||'').toLowerCase(),x=String(a.action||'').toUpperCase();
  if((m==='login'||m==='auth')&&x==='LOGIN')return true;
  if(m.includes('quotation')&&['CREATE','EDIT','DELETE'].includes(x))return true;
@@ -3483,7 +3484,7 @@ function audit(module,action,ref,userOverride){const u=userOverride||currentUser
  else if(m.includes('quotation'))mod='Quotation';
  else if(m.includes('order')||m.includes('otf'))mod='Order Book';
  if(act==='UPDATE'||act==='SAVE CHANGES')act='EDIT';if(act==='SAVE'||act==='CREATED')act='CREATE';if(act==='DELETED')act='DELETE';
- const entry={at:new Date().toISOString(),user:u,module:mod,action:act,ref:ref||'',status:'Saved'};
+ const entry={id:'audit-'+Date.now()+'-'+Math.random().toString(36).slice(2,8),at:new Date().toISOString(),user:u,module:mod,action:act,ref:ref||'',status:'Saved'};
  if(!auditAllowed(entry))return;
  const d=read();d.audit=(d.audit||[]).filter(auditAllowed);d.audit.unshift(entry);write(d);renderAudit()}
 window.patelAudit=audit;window.patelAuditAllowed=auditAllowed;
@@ -3614,8 +3615,22 @@ $('svEmployeeDesignationFilter')?.addEventListener('change',renderEmployees);
 $('svEmployeeCityFilter')?.addEventListener('change',renderEmployees);
 // 6 Audit render (Rakesh excluded at save; also filter old)
 function renderAudit(){const d=read();const rows=(d.audit||[]).filter(auditAllowed);if((d.audit||[]).length!==rows.length){d.audit=rows;write(d)}const view=$('view-audit');if(!view)return;const tb=view.querySelector('tbody');if(!tb)return;
- tb.innerHTML=rows.length?rows.map(a=>`<tr><td>${esc(new Date(a.at).toLocaleString('en-IN'))}</td><td>${esc(a.user)}</td><td>—</td><td>${esc(a.module)}</td><td>${esc(a.action)}</td><td>${esc(a.ref)}</td><td>${esc(a.status)}</td><td>Saved</td></tr>`).join(''):'<tr><td colspan="8" class="empty">No activity records yet. Rakesh Anjara activity is not saved in audit.</td></tr>';
- const desc=view.querySelector('.card-desc');if(desc)desc.textContent=rows.length+' activity records';}
+ const canDelete=isSuperAdminUser();
+ tb.innerHTML=rows.length?rows.map((a,i)=>`<tr><td>${esc(new Date(a.at).toLocaleString('en-IN'))}</td><td>${esc(a.user)}</td><td>—</td><td>${esc(a.module)}</td><td>${esc(a.action)}</td><td>${esc(a.ref)}</td><td>${esc(a.status)}</td><td>Saved</td><td>${canDelete?`<button class="btn small danger" type="button" data-audit-delete="${i}">Delete</button>`:'—'}</td></tr>`).join(''):'<tr><td colspan="9" class="empty">No activity records yet. Rakesh Anjara activity is not saved in audit.</td></tr>';
+ const desc=view.querySelector('.card-desc');if(desc)desc.textContent=rows.length+' activity records';
+ const clearBtn=$('auditClearAll');if(clearBtn)clearBtn.hidden=!(canDelete&&rows.length);}
+function deleteAuditRecord(index){if(!isSuperAdminUser()){if(window.toast)toast('Only Super Admin can delete audit history');return}
+ const d=read();const rows=(d.audit||[]).filter(auditAllowed);const target=rows[Number(index)];if(!target)return;
+ if(!confirm('Delete this audit record?\n'+target.module+' · '+target.action+' · '+(target.ref||target.user)))return;
+ d.audit=rows.filter((a,i)=>i!==Number(index));write(d);renderAudit();
+ if(window.toast)toast('Audit record deleted');}
+function clearAuditHistory(){if(!isSuperAdminUser()){if(window.toast)toast('Only Super Admin can delete audit history');return}
+ const d=read();const count=(d.audit||[]).filter(auditAllowed).length;if(!count)return;
+ if(!confirm('Delete all '+count+' audit history records?'))return;
+ d.audit=[];write(d);renderAudit();if(window.toast)toast('Audit history deleted');}
+document.addEventListener('click',e=>{const del=e.target.closest('[data-audit-delete]');if(del){e.preventDefault();deleteAuditRecord(del.dataset.auditDelete);return}
+ if(e.target.closest('#auditClearAll')){e.preventDefault();clearAuditHistory()}});
+window.PatelAuditAdmin={render:renderAudit,remove:deleteAuditRecord,clearAll:clearAuditHistory};
 // 3 Order Book quotation search from all dept stores + legacy
 function allQuotes(){let out=[];const push=v=>{if(Array.isArray(v))v.forEach(push);else if(v&&typeof v==='object'){if(v.phone||v.mobile||v.customer||v.no)out.push(v);else Object.values(v).forEach(push)}};
  for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i);if(!/quote/i.test(k))continue;try{push(JSON.parse(localStorage.getItem(k)||'null'))}catch(e){}}
@@ -3665,7 +3680,7 @@ function saveOrderBooks(list){const d=read();d.orderBooks=list;write(d)}
 function renderOrderBooks(){const tb=$('otfManagementRows');if(!tb)return;
  const q=($('otfManagementSearch')?.value||'').trim().toLowerCase(),st=$('otfManagementStatus')?.value||'';
  const all=orderBooks();const rows=all.filter(o=>(!st||o.status===st)&&(!q||[o.no,o.customer,o.phone,o.vehicle,o.chassis].some(v=>String(v||'').toLowerCase().includes(q))));
- tb.innerHTML=rows.length?rows.map(o=>`<tr><td><b>${esc(o.no)}</b></td><td>${esc(new Date(o.at).toLocaleString('en-IN'))}</td><td>${esc(o.executive||'')}</td><td>${esc(o.customer)}</td><td>${esc(o.phone||'—')}</td><td>${esc(o.vehicle||'—')}</td><td>${esc(o.chassis||'—')}</td><td>₹${Number(o.amount||0).toLocaleString('en-IN')}</td><td>${esc(o.department||'Personal')}</td><td><span class="pill green">${esc(o.status||'BOOKED')}</span></td><td><div style="display:flex;gap:4px;flex-wrap:wrap"><button class="btn small" type="button" data-order-edit="${esc(o.id)}">Edit</button><button class="btn small danger" type="button" data-order-delete="${esc(o.id)}">Delete</button></div></td></tr>`).join('')
+ tb.innerHTML=rows.length?rows.map(o=>`<tr><td><b>${esc(o.no)}</b></td><td>${esc(new Date(o.at).toLocaleString('en-IN'))}</td><td>${esc(o.executive||'')}</td><td>${esc(o.customer)}</td><td>${esc(o.phone||'—')}</td><td>${esc(o.vehicle||'—')}</td><td>${esc(o.chassis||'—')}</td><td>₹${Number(o.amount||0).toLocaleString('en-IN')}</td><td>${esc(o.department||'Personal')}</td><td><span class="pill green">${esc(o.status||'BOOKED')}</span></td><td><div style="display:flex;gap:4px;flex-wrap:wrap"><button class="btn small" type="button" data-order-edit="${esc(o.id)}">Edit</button>${isSuperAdminUser()?`<button class="btn small danger" type="button" data-order-delete="${esc(o.id)}">Delete</button>`:''}</div></td></tr>`).join('')
  :'<tr><td colspan="11" class="empty">No order book records yet.</td></tr>';
  const c=$('otfManagementCount');if(c)c.textContent=rows.length+' Records';}
 function collectOrderFields(){const fields={};document.querySelectorAll('#view-otf-order-book input,#view-otf-order-book textarea,#view-otf-order-book select').forEach(el=>{if(el.id&&el.type!=='search')fields[el.id]=el.value});return fields}
@@ -3691,7 +3706,8 @@ function editOrderBook(id){const o=orderBooks().find(x=>String(x.id)===String(id
  const btn=$('otfSaveOrder');if(btn)btn.textContent='Save Changes';
  const statusEl=$('otfFormStatus');if(statusEl)statusEl.textContent='Editing '+o.no+' — changes કરી Save Changes દબાવો.';
  window.scrollTo({top:0,behavior:'smooth'})}
-function deleteOrderBook(id){const list=orderBooks();const o=list.find(x=>String(x.id)===String(id));if(!o)return;
+function deleteOrderBook(id){if(!isSuperAdminUser()){if(window.toast)toast('Only Super Admin can delete Order Book');return}
+ const list=orderBooks();const o=list.find(x=>String(x.id)===String(id));if(!o)return;
  if(!confirm('Delete order book '+o.no+' for '+o.customer+'?'))return;
  saveOrderBooks(list.filter(x=>String(x.id)!==String(id)));if(String(editingOrderId)===String(id))editingOrderId=null;
  renderOrderBooks();audit('Order Book','DELETE',o.no+' · '+o.customer);
@@ -3708,6 +3724,7 @@ function init(){renderEmployees();renderAudit();renderOrderBooks();renderStockPl
  const t=$('otfPageTitle');if(t)t.textContent='Order Book';
  const mt=document.querySelector('#view-order-book-management h1');if(mt)mt.textContent='Order Book Management';}
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',init);else init();
+window.addEventListener('patel:ready',()=>{renderAudit();renderOrderBooks()});
 setTimeout(init,800);
 })();
 </script>
