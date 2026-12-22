@@ -3723,4 +3723,544 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
 #view-stock #stockTable td{border:1px solid #dbe3ec!important;padding:7px 8px!important;white-space:nowrap;background:#fff}
 #view-stock #stockTable tbody tr:nth-child(even) td{background:#f1f6fc}
 #view-stock #stockTable tbody tr:hover td{background:#dbeafe}
-</style></body></html>
+</style><style id="patel-compact-filters-css">
+/* Compact proper filters: stock + retail, mobile/desktop */
+#view-stock .stock-toolbar{display:flex;gap:8px;align-items:end;flex-wrap:wrap;padding:10px 12px;margin-bottom:10px}
+#view-stock .stock-search{flex:1 1 260px;min-width:200px}
+#view-stock .stock-filter-grid{display:flex;gap:8px;flex-wrap:wrap}
+#view-stock .stock-filter-control{display:flex;flex-direction:column;gap:3px;font-size:11px;font-weight:750;color:#526071}
+#view-stock .stock-filter-control select,#view-stock .stock-search input{height:36px;min-height:36px;padding:6px 9px;font-size:13px;border-radius:8px}
+#view-stock .page-head{margin-bottom:10px}#view-stock .table-wrap{max-height:calc(100vh - 285px);min-height:300px}
+#view-reports .retail-filter-card .card-body{padding:10px 12px}
+#view-reports .retail-control-grid,#view-reports .retail-secondary-filters{display:grid;grid-template-columns:repeat(auto-fit,minmax(145px,1fr));gap:8px;align-items:end}
+#view-reports .retail-secondary-filters{margin-top:8px;padding-top:8px}
+#view-reports .retail-field{gap:3px;font-size:11px}
+#view-reports .retail-field input,#view-reports .retail-field select{height:36px;min-height:36px;padding:6px 8px;font-size:13px;border-radius:8px}
+#view-reports .retail-period{min-height:36px;padding:5px 9px;justify-content:center}
+#view-reports .retail-period strong{font-size:12px}
+#view-reports .retail-filter-actions{margin-top:9px;gap:7px}
+#view-reports .retail-filter-actions .btn,#view-reports .retail-export-actions .btn{min-height:36px;padding:7px 12px}
+#view-reports .retail-kpi-grid{grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:8px;margin:10px 0}
+#view-reports .retail-kpi{padding:10px 12px;border-radius:11px}
+#view-reports .retail-kpi strong{font-size:22px}
+#retailBreakdowns{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:0 0 12px}
+#retailBreakdowns .card{padding:12px 14px;min-width:0}
+#retailBreakdowns h3{margin:0 0 8px;font-size:13px;color:#002c5f}
+#retailBreakdowns .bd-row{display:flex;justify-content:space-between;gap:10px;padding:5px 0;border-top:1px solid #eef2f6;font-size:12px}
+#retailBreakdowns .bd-row b{font-variant-numeric:tabular-nums}
+#dashboardLiveStatus{margin:-6px 0 14px;padding:9px 12px;border-radius:10px;background:#eef6ff;border:1px solid #cfe2fb;color:#174a7c;font-size:12.5px;font-weight:650}
+#backupStatus{margin-top:10px;font-size:12.5px;color:#526071;white-space:pre-line}
+@media(max-width:760px){
+ #view-stock .stock-search{flex-basis:100%}
+ #view-stock .stock-filter-grid{width:100%;display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
+ #view-stock .stock-filter-control select{width:100%}
+ #view-reports .retail-control-grid,#view-reports .retail-secondary-filters{grid-template-columns:repeat(2,minmax(0,1fr))}
+ #retailBreakdowns{grid-template-columns:1fr}
+ .big-dashboard-grid{grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:10px}
+ .big-stock-card{min-height:128px!important;padding:15px!important}
+ .big-card-value{font-size:34px!important}
+}
+@media(max-width:420px){#view-reports .retail-control-grid,#view-reports .retail-secondary-filters{grid-template-columns:1fr 1fr}.big-card-label{font-size:13px!important}.big-card-sub{font-size:10px!important}}
+</style>
+<script id="patel-backup-retail-dashboard-final">
+(function(){
+'use strict';
+var $=function(id){return document.getElementById(id)};
+var esc=function(v){return String(v==null?'':v).replace(/[&<>\"']/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','\"':'&quot;',"'":'&#39;'}[c]})};
+var norm=function(v){return String(v||'').toLowerCase().replace(/[^a-z0-9]+/g,' ').trim()};
+var KEY='patel_hyundai_clean_workspace_v1';
+function read(){try{return JSON.parse(localStorage.getItem(KEY)||'{}')}catch(e){return{}}}
+function write(d){localStorage.setItem(KEY,JSON.stringify(d))}
+function toastMsg(m){if(window.toast)window.toast(m)}
+function audit(m,a,r){if(window.patelAudit)window.patelAudit(m,a,r||'')}
+function cloneBind(el,ev,fn){if(!el||el.dataset.patelFinalBound)return el;var c=el.cloneNode(true);c.dataset.patelFinalBound='1';el.replaceWith(c);c.addEventListener(ev,fn);return c}
+
+/* ---------- Stock data source: live Sheet (viewer) or uploaded Excel fallback ---------- */
+function getStock(){
+  var live=window.PatelLiveStock&&window.PatelLiveStock.state;
+  if(live&&live.loaded&&live.rows.length)return{headers:live.headers,rows:live.rows,source:'Live Google Sheet (viewer only)'};
+  var d=read();
+  if(d.uploadedStock&&d.uploadedStock.headers&&d.uploadedStock.rows)return{headers:d.uploadedStock.headers,rows:d.uploadedStock.rows,source:'Uploaded Excel: '+(d.uploadedStock.file||'')};
+  if(Array.isArray(d.stockRows)&&d.stockRows.length&&typeof d.stockRows[0]==='object'&&!Array.isArray(d.stockRows[0])){
+    var hs=[];d.stockRows.forEach(function(r){Object.keys(r).forEach(function(k){if(hs.indexOf(k)<0&&k!=='raw')hs.push(k)})});
+    return{headers:hs,rows:d.stockRows.map(function(r){return hs.map(function(h){return r[h]==null?'':r[h]})}),source:'Uploaded stock records'};
+  }
+  return{headers:(live&&live.headers)||[],rows:[],source:''};
+}
+function colIdx(headers,keys){
+  var exact=-1,part=-1;
+  headers.forEach(function(h,i){var n=norm(h);keys.forEach(function(k){if(n===k&&exact<0)exact=i;else if(part<0&&n.indexOf(k)>-1)part=i})});
+  return exact>-1?exact:part;
+}
+function pick(headers,row,keys){var i=colIdx(headers,keys);return i>-1?String(row[i]==null?'':row[i]).trim():''}
+function classify(headers,row){
+  var live=window.PatelLiveStock;
+  if(live&&live._classify&&live.state&&live.state.loaded)return live._classify(row);
+  var statusCols=[];headers.forEach(function(h,i){if(/status|stage|remark|retail|delivery|hold|allot|transit|condition/.test(norm(h)))statusCols.push(row[i]||'')});
+  var t=' '+norm(statusCols.join(' '))+' ',all=' '+norm(row.join(' '))+' ';
+  var k={retail:false,hold:false,allotted:false,transit:false,free:false};
+  if(/\b(retail|delivered|delivery|billed|billing|sold)\b/.test(t))k.retail=true;
+  else if(/\bhold\b/.test(t))k.hold=true;
+  else if(/\ballot/.test(t)||/\ballocat/.test(all)||pick(headers,row,['booking allocation customer name','customer name','allocation']))k.allotted=true;
+  else if(/\btransit\b/.test(t)||/\btransit\b/.test(all))k.transit=true;
+  else k.free=true;
+  return k;
+}
+function counts(){
+  var s=getStock(),c={main:0,free:0,allotted:0,hold:0,retail:0,transit:0,total:s.rows.length};
+  s.rows.forEach(function(r){var k=classify(s.headers,r);if(k.free)c.free++;if(k.allotted)c.allotted++;if(k.hold)c.hold++;if(k.retail)c.retail++;if(k.transit)c.transit++;if(k.free||k.allotted||k.hold)c.main++});
+  return c;
+}
+function setDashboard(){
+  var c=counts(),s=getStock();
+  document.querySelectorAll('[data-count]').forEach(function(el){var k=el.getAttribute('data-count');if(c[k]!=null)el.textContent=String(c[k]).padStart(2,'0')});
+  var box=$('dashboardLiveStatus');
+  if(box){
+    if(s.rows.length)box.innerHTML='Live stock: <b>'+esc(s.source)+'</b> · '+c.total+' records · Main '+c.main+' · Free '+c.free+' · Allotted '+c.allotted+' · Hold '+c.hold+' · Retail '+c.retail+' · Transit '+c.transit+' · Updated '+new Date().toLocaleTimeString('en-IN');
+    else box.innerHTML='Dashboard live data હજી આવ્યું નથી. Google Sheetમાં <b>Share → Anyone with the link → Viewer</b> કરો, અથવા Excel Uploadમાં stock file upload કરો. Sheetમાં આપણે ખાલી viewer છીએ — કોઈ change થશે નહીં.';
+  }
+  return c;
+}
+function renderStockFinal(){
+  var s=getStock(),table=$('stockTable');if(!table||!s.rows.length)return;
+  var q=norm(($('stockSearch')||{}).value||''),stage=(($('stockStageFilter')||{}).value||'All'),status=(($('stockStatusFilter')||{}).value||'All');
+  var loc=(($('stockLocationFilter')||{}).value||'');
+  var rows=s.rows.filter(function(r){
+    if(q&&norm(r.join(' ')).indexOf(q)<0)return false;
+    var k=classify(s.headers,r);
+    if(stage==='OPEN'&&!k.free)return false;
+    if(/ALLOT/.test(stage)&&!k.allotted)return false;
+    if(stage==='HOLD'&&!k.hold)return false;
+    if(stage==='BILLING DONE'&&!k.retail)return false;
+    if(status==='In Transit'&&!k.transit)return false;
+    if(status==='Delivered'&&!k.retail)return false;
+    if(loc&&pick(s.headers,r,['stock location','sotck locati','location','place','branch','department'])!==loc)return false;
+    return true;
+  });
+  table.innerHTML='<thead><tr>'+s.headers.map(function(h){return'<th>'+esc(h||'—')+'</th>'}).join('')+'</tr></thead><tbody>'+
+    (rows.length?rows.map(function(r){return'<tr>'+s.headers.map(function(h,j){return'<td>'+esc(r[j]==null||r[j]===''?'—':r[j])+'</td>'}).join('')+'</tr>'}).join(''):
+    '<tr><td colspan="'+s.headers.length+'" class="empty">No matching stock records.</td></tr>')+'</tbody>';
+  var title=document.querySelector('#view-stock .card-title');
+  if(title)title.textContent=rows.length+' of '+s.rows.length+' records · '+s.source;
+  populateStockLocation(s);
+}
+function populateStockLocation(s){
+  var sel=$('stockLocationFilter');if(!sel)return;
+  var vals=[];s.rows.forEach(function(r){var v=pick(s.headers,r,['stock location','sotck locati','location','place','branch','department']);if(v&&vals.indexOf(v)<0)vals.push(v)});
+  var cur=sel.value,html='<option value="">All Locations</option>'+vals.sort().map(function(v){return'<option'+(v===cur?' selected':'')+'>'+esc(v)+'</option>'}).join('');
+  if(sel.innerHTML!==html)sel.innerHTML=html;
+}
+function refreshLive(){
+  var p=window.PatelLiveStock&&window.PatelLiveStock.load?window.PatelLiveStock.load():Promise.reject(new Error('live not ready'));
+  return p.then(function(){setDashboard();renderStockFinal();renderRetailReport();toastMsg('Live stock updated')})
+    .catch(function(){setDashboard();renderStockFinal();renderRetailReport()});
+}
+
+/* ---------- Retail register + reports (auto from stock) ---------- */
+function parseDate(v){
+  if(v==null||v==='')return null;
+  if(v instanceof Date&&!isNaN(v))return v;
+  var s=String(v).trim();
+  if(/^\d+(\.\d+)?$/.test(s)&&+s>20000&&+s<80000)return new Date(Math.round((+s-25569)*864e5));
+  var m=s.match(/^(\d{1,2})[\/\-.](\d{1,2})[\/\-.](\d{2,4})/);
+  if(m){var y=+m[3];if(y<100)y+=2000;var d=new Date(y,+m[2]-1,+m[1]);return isNaN(d)?null:d}
+  m=s.match(/^(\d{4})-(\d{1,2})-(\d{1,2})/);
+  if(m)return new Date(+m[1],+m[2]-1,+m[3]);
+  var d2=new Date(s);return isNaN(d2)?null:d2;
+}
+function retailRecords(){
+  var s=getStock();
+  return s.rows.filter(function(r){return classify(s.headers,r).retail}).map(function(r){
+    var dateRaw=pick(s.headers,r,['retail date','delivery date','exit date','billing date','invoice date','booking date','date']);
+    var model=pick(s.headers,r,['model','vehicle']),variant=pick(s.headers,r,['variant','varient','spec code']);
+    return{raw:r,headers:s.headers,date:parseDate(dateRaw),dateRaw:dateRaw,
+      chassis:pick(s.headers,r,['vin number','vin','chassis number','chassis']),
+      model:model,variant:variant,car:(model+' '+variant).trim()||'—',
+      department:pick(s.headers,r,['department','stock location','sotck locati','location','place','branch'])||'Patel Hyundai',
+      customer:pick(s.headers,r,['booking allocation customer name','customer name','customer','allocation']),
+      executive:pick(s.headers,r,['sales executive','sc name','executive','salesman','consultant','team leader'])||'—',
+      status:pick(s.headers,r,['vin status','stock status','status','stage','remark'])||'Retail'};
+  });
+}
+function periodRange(){
+  var type=(($('retailReportType')||{}).value||'all'),now=new Date(),from=null,to=null,label='All retail records';
+  function day(d){return new Date(d.getFullYear(),d.getMonth(),d.getDate())}
+  if(type==='daily'){var v=$('retailDailyDate')&&$('retailDailyDate').value;from=v?day(parseDate(v)||now):day(now);to=new Date(from);to.setDate(to.getDate()+1);label=from.toLocaleDateString('en-IN')}
+  else if(type==='weekly'){var w=$('retailWeekStart')&&$('retailWeekStart').value;from=w?day(parseDate(w)||now):day(now);to=new Date(from);to.setDate(to.getDate()+7);label='Week from '+from.toLocaleDateString('en-IN')}
+  else if(type==='monthly'){var mv=$('retailMonth')&&$('retailMonth').value;var p=mv?mv.split('-'):[];from=new Date(p[0]?+p[0]:now.getFullYear(),p[1]?+p[1]-1:now.getMonth(),1);to=new Date(from.getFullYear(),from.getMonth()+1,1);label=from.toLocaleDateString('en-IN',{month:'long',year:'numeric'})}
+  else if(type==='yearly'){var yv=+(($('retailYear')||{}).value||now.getFullYear());from=new Date(yv,0,1);to=new Date(yv+1,0,1);label='Year '+yv}
+  else if(type==='custom'){var fv=$('retailFrom')&&$('retailFrom').value,tv=$('retailTo')&&$('retailTo').value;from=fv?day(parseDate(fv)):null;to=tv?new Date(day(parseDate(tv)).getTime()+864e5):null;label=(fv||'Start')+' to '+(tv||'Today')}
+  return{type:type,from:from,to:to,label:label};
+}
+function filteredRetail(){
+  var p=periodRange(),dept=(($('retailDepartment')||{}).value||''),model=(($('retailModel')||{}).value||'');
+  var cust=norm(($('retailCustomer')||{}).value||''),exec=norm(($('retailExecutive')||{}).value||'');
+  var rows=retailRecords().filter(function(r){
+    if(p.type!=='all'){if(!r.date)return false;if(p.from&&r.date<p.from)return false;if(p.to&&r.date>=p.to)return false}
+    if(dept&&r.department!==dept)return false;
+    if(model&&r.model!==model&&r.car!==model)return false;
+    if(cust&&norm(r.customer).indexOf(cust)<0)return false;
+    if(exec&&norm(r.executive).indexOf(exec)<0)return false;
+    return true;
+  });
+  rows.sort(function(a,b){return (b.date||0)-(a.date||0)});
+  return{rows:rows,period:p};
+}
+function groupCounts(rows,key){
+  var m={};rows.forEach(function(r){var k=r[key]||'—';m[k]=(m[k]||0)+1});
+  return Object.keys(m).sort(function(a,b){return m[b]-m[a]}).map(function(k){return[k,m[k]]});
+}
+function breakdownHtml(title,rows,key){
+  var g=groupCounts(rows,key).slice(0,10);
+  return '<div class="card"><h3>'+esc(title)+'</h3>'+(g.length?g.map(function(x){return'<div class="bd-row"><span>'+esc(x[0])+'</span><b>'+x[1]+'</b></div>'}).join(''):'<div class="bd-row"><span>No records</span><b>0</b></div>')+'</div>';
+}
+function populateRetailFilters(){
+  var all=retailRecords();
+  function fill(id,vals,label){var el=$(id);if(!el)return;var cur=el.value;var html='<option value="">'+label+'</option>'+vals.map(function(v){return'<option'+(v===cur?' selected':'')+'>'+esc(v)+'</option>'}).join('');if(el.innerHTML!==html)el.innerHTML=html}
+  fill('retailDepartment',Array.from(new Set(all.map(function(r){return r.department}))).sort(),'All Departments / Locations');
+  fill('retailModel',Array.from(new Set(all.map(function(r){return r.model}).filter(Boolean))).sort(),'All Cars / Models');
+  var dl=$('retailExecutiveList');
+  if(dl)dl.innerHTML=Array.from(new Set(all.map(function(r){return r.executive}))).sort().map(function(v){return'<option value="'+esc(v)+'">'}).join('');
+}
+function renderRetailReport(){
+  var tb=$('retailRows');if(!tb)return;
+  populateRetailFilters();
+  var f=filteredRetail(),rows=f.rows;
+  tb.innerHTML=rows.length?rows.map(function(r){
+    return'<tr><td>'+esc(r.date?r.date.toLocaleDateString('en-IN'):(r.dateRaw||'—'))+'</td><td>'+esc(r.chassis||'—')+'</td><td>'+esc(r.model||'—')+'</td><td>'+esc(r.variant||'—')+'</td><td>'+esc(r.department)+'</td><td>Retail</td><td>'+esc(r.customer||'—')+'</td><td>'+esc(r.executive)+'</td><td>'+esc(r.status)+'</td><td>—</td></tr>';
+  }).join(''):'<tr><td colspan="10" class="empty">આ filterમાં retail record નથી. Stock Registerમાં retail આવે એટલે અહીં automatic દેખાશે.</td></tr>';
+  document.querySelectorAll('[data-retail-kpi]').forEach(function(el){
+    var k=el.getAttribute('data-retail-kpi');
+    el.textContent=String((k==='retail'||k==='total')?rows.length:0).padStart(2,'0');
+  });
+  var per=$('retailPeriod');if(per)per.textContent=f.period.label;
+  var st=$('retailReportStatus');if(st)st.textContent=rows.length+' retail records · '+f.period.label+' · auto from Stock Register';
+  var desc=$('retailRegisterDescription');if(desc)desc.textContent=rows.length+' retail records · '+f.period.label;
+  var head=$('retailPrintHeading');if(head)head.textContent='Patel Hyundai — Retail Report · '+f.period.label+' · '+rows.length+' records';
+  var bd=$('retailBreakdowns');
+  if(bd)bd.innerHTML=breakdownHtml('Department / Location Wise',rows,'department')+breakdownHtml('Car Wise',rows,'car')+breakdownHtml('Executive Wise',rows,'executive');
+  return rows;
+}
+function exportRetailCsv(){
+  var rows=filteredRetail().rows;
+  var head=['Date','Chassis/VIN','Model','Variant','Department/Location','Customer','Executive','Status'];
+  var lines=[head].concat(rows.map(function(r){return[r.date?r.date.toISOString().slice(0,10):r.dateRaw,r.chassis,r.model,r.variant,r.department,r.customer,r.executive,r.status]}));
+  var csv=lines.map(function(r){return r.map(function(v){return'"'+String(v==null?'':v).replace(/"/g,'""')+'"'}).join(',')}).join('\r\n');
+  downloadBlob(new Blob(['\ufeff'+csv],{type:'text/csv;charset=utf-8'}),'patel-hyundai-retail-report.csv');
+  audit('Retail Register','EXPORT',rows.length+' records');
+}
+function downloadBlob(blob,name){var a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;document.body.appendChild(a);a.click();setTimeout(function(){URL.revokeObjectURL(a.href);a.remove()},800)}
+
+/* ---------- Excel Upload: single file, preview + apply ---------- */
+var pendingUpload=null;
+function headerScore(row){var j=row.map(norm).join(' | '),s=0;['chassis','vin','model','variant','colour','color','status','customer','engine','sr no'].forEach(function(k){if(j.indexOf(k)>-1)s++});return s}
+window.pratikStockPreview=async function(){
+  var input=$('pratikStockFile'),box=$('pratikStockSummary');
+  function note(t){if(box){box.style.display='block';box.textContent=t}toastMsg(t)}
+  if(!input||!input.files||!input.files.length){note('પહેલા Excel file select કરો.');return}
+  if(!window.XLSX){note('Excel reader load થયું નથી. Internet check કરી reload કરો.');return}
+  try{
+    var file=input.files[0],buf=await file.arrayBuffer();
+    var wb=XLSX.read(new Uint8Array(buf),{type:'array',cellDates:true});
+    var sheetName=wb.SheetNames.find(function(n){return /stock master/i.test(n)})||wb.SheetNames.find(function(n){return /^stock$/i.test(n)})||wb.SheetNames[0];
+    var aoa=XLSX.utils.sheet_to_json(wb.Sheets[sheetName],{header:1,defval:'',raw:false});
+    aoa=aoa.filter(function(r){return r.some(function(c){return String(c).trim()})});
+    var hi=0,best=-1;aoa.slice(0,20).forEach(function(r,i){var s=headerScore(r);if(s>best){best=s;hi=i}});
+    var headers=aoa[hi].map(function(h,i){return String(h||'').trim()||('Column '+(i+1))});
+    var last=headers.length-1;while(last>0&&aoa.every(function(r){return !String(r[last]||'').trim()}))last--;
+    headers=headers.slice(0,last+1);
+    var rows=aoa.slice(hi+1).filter(function(r){return r.some(function(c){return String(c).trim()})}).map(function(r){return headers.map(function(h,j){return r[j]==null?'':String(r[j])})});
+    pendingUpload={file:file.name,sheet:sheetName,headers:headers,rows:rows,uploadedAt:new Date().toISOString()};
+    var apply=$('pratikStockApply');if(apply){apply.disabled=false;apply.textContent='Confirm & Update Stock'}
+    var tb=$('pratikStockRows');
+    if(tb)tb.innerHTML=rows.slice(0,50).map(function(r,i){return'<tr><td>'+(i+1)+'</td><td>'+esc(pick(headers,r,['vin','chassis']))+'</td><td>'+esc(pick(headers,r,['model','vehicle']))+' '+esc(pick(headers,r,['variant']))+'</td><td>'+esc(pick(headers,r,['department','location','place']))+'</td><td>'+esc(pick(headers,r,['stock status','status']))+'</td><td>'+esc(pick(headers,r,['vin status','stage']))+'</td><td>Ready</td></tr>'}).join('');
+    note('Preview ready: '+file.name+' · Sheet: '+sheetName+' · '+rows.length+' records · '+headers.length+' columns. Confirm & Update Stock દબાવો.');
+  }catch(e){note('Excel વાંચી શકાયું નહીં: '+e.message)}
+};
+window.pratikStockApply=function(){
+  var box=$('pratikStockSummary');
+  if(!pendingUpload){if(box){box.style.display='block';box.textContent='પહેલા Review / Preview કરો.'}return}
+  var d=read();d.uploadedStock=pendingUpload;
+  d.importHistory=d.importHistory||[];d.importHistory.unshift({file:pendingUpload.file,sheet:pendingUpload.sheet,rows:pendingUpload.rows.length,at:pendingUpload.uploadedAt});
+  write(d);
+  if(box){box.style.display='block';box.textContent='Stock updated: '+pendingUpload.rows.length+' records. Dashboard, Stock Register અને Retail Register update થઈ ગયા.'}
+  audit('Excel Upload','IMPORT',pendingUpload.file+' ('+pendingUpload.rows.length+')');
+  pendingUpload=null;setDashboard();renderStockFinal();renderRetailReport();toastMsg('Stock Excel uploaded successfully');
+};
+
+/* ---------- Change Password: verify current first ---------- */
+function bindPassword(){
+  var form=$('svChangePasswordForm');if(!form||form.dataset.patelFinalBound)return;
+  var c=form.cloneNode(true);c.dataset.patelFinalBound='1';form.replaceWith(c);
+  c.addEventListener('submit',async function(e){
+    e.preventDefault();
+    var err=$('svChangePasswordError'),btn=c.querySelector('button[type=submit]');
+    var cur=$('svCurrentPassword').value,np=$('svNewPassword').value,cp=$('svConfirmPassword').value;
+    err.style.color='#c51c2a';
+    if(np.length<8){err.textContent='New password ઓછામાં ઓછો 8 character રાખો.';return}
+    if(np!==cp){err.textContent='New password અને Confirm password સરખા નથી.';return}
+    if(np===cur){err.textContent='New password current passwordથી અલગ રાખો.';return}
+    var client=window.PatelSupabase;
+    if(!client||!client.auth){err.textContent='Login service load થઈ નથી. Reload કરી ફરી try કરો.';return}
+    btn.disabled=true;err.textContent='Checking current password…';
+    try{
+      var s=await client.auth.getSession();
+      var user=s.data&&s.data.session&&s.data.session.user;
+      if(!user)throw new Error('Login session મળ્યું નથી. ફરી login કરો.');
+      var v=await client.auth.signInWithPassword({email:user.email,password:cur});
+      if(v.error)throw new Error('Current password ખોટો છે.');
+      var u=await client.auth.updateUser({password:np});
+      if(u.error)throw u.error;
+      err.style.color='#11845c';err.textContent='Password changed successfully.';
+      c.reset();audit('Change Password','UPDATE','');
+    }catch(ex){err.textContent=ex.message||'Password change failed.'}
+    finally{btn.disabled=false}
+  });
+}
+
+/* ---------- Backup ZIP with Excel files (no extra library needed) ---------- */
+function flatten(v,prefix,out){
+  out=out||{};
+  if(Array.isArray(v)){out[prefix||'value']=v.map(function(x){return x&&typeof x==='object'?x:{value:x}});return out}
+  if(v&&typeof v==='object'){
+    var keys=Object.keys(v);
+    if(!keys.length){out[prefix||'value']=[{}];return out}
+    keys.forEach(function(k){flatten(v[k],prefix?prefix+'_'+k:k,out)});
+    return out;
+  }
+  out[prefix||'value']=[{value:v}];return out;
+}
+function collectLocal(){
+  var data={};
+  for(var i=0;i<localStorage.length;i++){
+    var k=localStorage.key(i);
+    if(/supabase|auth-token|sb-/i.test(k))continue;
+    try{data[k]=JSON.parse(localStorage.getItem(k))}catch(e){data[k]=localStorage.getItem(k)}
+  }
+  return data;
+}
+function rowsToObjects(headers,rows){return rows.map(function(r){var o={};headers.forEach(function(h,j){o[h||('Column '+(j+1))]=r[j]==null?'':r[j]});return o})}
+function workbookBytes(rows,sheetName){
+  var clean=(rows&&rows.length?rows:[{Note:'No records'}]).map(function(r){
+    var o={};Object.keys(r||{}).forEach(function(k){var v=r[k];o[k]=v&&typeof v==='object'?JSON.stringify(v):v});return o;
+  });
+  if(window.XLSX){
+    var wb=XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(wb,XLSX.utils.json_to_sheet(clean),String(sheetName||'Data').slice(0,31));
+    return new Uint8Array(XLSX.write(wb,{bookType:'xlsx',type:'array'}));
+  }
+  var heads=[];clean.forEach(function(r){Object.keys(r).forEach(function(k){if(heads.indexOf(k)<0)heads.push(k)})});
+  var csv=[heads].concat(clean.map(function(r){return heads.map(function(h){return r[h]==null?'':r[h]})}))
+    .map(function(r){return r.map(function(v){return'"'+String(v).replace(/"/g,'""')+'"'}).join(',')}).join('\r\n');
+  return new TextEncoder().encode('\ufeff'+csv);
+}
+var CRC_TABLE=null;
+function crc32(bytes){
+  if(!CRC_TABLE){CRC_TABLE=[];for(var n=0;n<256;n++){var c=n;for(var k=0;k<8;k++)c=c&1?0xEDB88320^(c>>>1):c>>>1;CRC_TABLE[n]=c>>>0}}
+  var crc=0xFFFFFFFF;for(var i=0;i<bytes.length;i++)crc=CRC_TABLE[(crc^bytes[i])&255]^(crc>>>8);
+  return (crc^0xFFFFFFFF)>>>0;
+}
+function zipStore(files){
+  var enc=new TextEncoder(),chunks=[],central=[],offset=0;
+  function u16(v){return new Uint8Array([v&255,(v>>>8)&255])}
+  function u32(v){return new Uint8Array([v&255,(v>>>8)&255,(v>>>16)&255,(v>>>24)&255])}
+  function push(a){chunks.push(a);offset+=a.length}
+  files.forEach(function(f){
+    var name=enc.encode(f.name),data=f.data instanceof Uint8Array?f.data:new Uint8Array(f.data),crc=crc32(data),start=offset;
+    [u32(0x04034b50),u16(20),u16(0x0800),u16(0),u16(0),u16(0),u32(crc),u32(data.length),u32(data.length),u16(name.length),u16(0),name,data].forEach(push);
+    central.push({name:name,crc:crc,size:data.length,start:start});
+  });
+  var cdStart=offset;
+  central.forEach(function(f){
+    [u32(0x02014b50),u16(20),u16(20),u16(0x0800),u16(0),u16(0),u16(0),u32(f.crc),u32(f.size),u32(f.size),u16(f.name.length),u16(0),u16(0),u16(0),u16(0),u32(0),u32(f.start),f.name].forEach(push);
+  });
+  var cdSize=offset-cdStart;
+  [u32(0x06054b50),u16(0),u16(0),u16(files.length),u16(files.length),u32(cdSize),u32(cdStart),u16(0)].forEach(push);
+  var total=chunks.reduce(function(a,c){return a+c.length},0),out=new Uint8Array(total),pos=0;
+  chunks.forEach(function(c){out.set(c,pos);pos+=c.length});
+  return new Blob([out],{type:'application/zip'});
+}
+function backupStatus(t){var el=$('backupStatus');if(el)el.textContent=t}
+window.appBackup=async function(){
+  try{
+    backupStatus('Backup ZIP તૈયાર થાય છે…');
+    try{await refreshLive()}catch(e){}
+    var s=getStock(),d=read(),local=collectLocal(),ext=window.XLSX?'xlsx':'csv';
+    var retail=retailRecords().map(function(r){return{Date:r.date?r.date.toISOString().slice(0,10):r.dateRaw,Chassis:r.chassis,Model:r.model,Variant:r.variant,Department:r.department,Customer:r.customer,Executive:r.executive,Status:r.status}});
+    var flat=flatten(local,'local');
+    var quoteRows=[],orderRows=[],holdRows=[];
+    Object.keys(flat).forEach(function(k){
+      if(/quote/i.test(k))quoteRows=quoteRows.concat(flat[k]);
+      if(/order|otf/i.test(k))orderRows=orderRows.concat(flat[k]);
+      if(/hold/i.test(k))holdRows=holdRows.concat(flat[k]);
+    });
+    var price=(window.PATEL_PRICE_LIST&&window.PATEL_PRICE_LIST.rows)||[];
+    var datasets=[
+      ['01_Stock_Register.'+ext,rowsToObjects(s.headers,s.rows),'Stock Register'],
+      ['02_Retail_Register.'+ext,retail,'Retail Register'],
+      ['03_Quotations.'+ext,quoteRows,'Quotations'],
+      ['04_Order_Book.'+ext,orderRows,'Order Book'],
+      ['05_Stock_Holds.'+ext,holdRows,'Stock Holds'],
+      ['06_Price_List.'+ext,price,'Price List'],
+      ['07_Employees.'+ext,d.employees||[],'Employees'],
+      ['08_Audit_History.'+ext,(d.audit||[]).filter(function(a){return !/rakesh\s*anjara/i.test(a.user||'')}),'Audit History'],
+      ['09_Excel_Upload_History.'+ext,d.importHistory||[],'Upload History']
+    ];
+    var summary=datasets.map(function(x){return{File:x[0],Records:x[1].length,ExportedAt:new Date().toISOString(),StockSource:s.source||'No live/uploaded stock'}});
+    datasets.push(['00_Backup_Summary.'+ext,summary,'Summary']);
+    var files=datasets.map(function(x){return{name:x[0],data:workbookBytes(x[1],x[2])}});
+    var raw={app:'Patel Hyundai Stock Management',exportedAt:new Date().toISOString(),workspace:d,localStorage:local,stock:{headers:s.headers,rows:s.rows,source:s.source}};
+    files.push({name:'99_Raw_Data_Backup.json',data:new TextEncoder().encode(JSON.stringify(raw,null,2))});
+    var stamp=new Date().toISOString().slice(0,10);
+    downloadBlob(zipStore(files),'patel-hyundai-backup-'+stamp+'.zip');
+    var total=summary.reduce(function(a,x){return a+x.Records},0);
+    backupStatus('Backup ZIP downloaded: '+files.length+' files · '+total+' Excel records.\nStock: '+s.rows.length+' · Retail: '+retail.length+' · Quotations: '+quoteRows.length+' · Price List: '+price.length);
+    audit('Backup','EXPORT','ZIP '+files.length+' files');
+    toastMsg('Backup ZIP downloaded');
+    return{fileCount:files.length,totalRows:total};
+  }catch(e){backupStatus('Backup failed: '+e.message);toastMsg(e.message);throw e}
+};
+async function unzipEntries(file){
+  var buf=new Uint8Array(await file.arrayBuffer()),view=new DataView(buf.buffer),entries=[],pos=0;
+  while(pos+30<=buf.length&&view.getUint32(pos,true)===0x04034b50){
+    var method=view.getUint16(pos+8,true),size=view.getUint32(pos+18,true),nlen=view.getUint16(pos+26,true),elen=view.getUint16(pos+28,true);
+    var name=new TextDecoder().decode(buf.slice(pos+30,pos+30+nlen));
+    var start=pos+30+nlen+elen,data=buf.slice(start,start+size);
+    if(method===8&&window.DecompressionStream){
+      var stream=new Blob([data]).stream().pipeThrough(new DecompressionStream('deflate-raw'));
+      data=new Uint8Array(await new Response(stream).arrayBuffer());
+    }else if(method!==0)throw new Error('Unsupported ZIP compression in '+name);
+    entries.push({name:name,data:data});pos=start+size;
+  }
+  if(!entries.length)throw new Error('ZIP file વાંચી શકાયું નહીં.');
+  return entries;
+}
+window.appRestore=async function(kind){
+  try{
+    var input=kind==='excel'?$('backupExcelFiles'):$('backupZipFile');
+    var files=input&&input.files?Array.from(input.files):[];
+    if(!files.length){alert('પહેલા backup file select કરો.');return}
+    if(!confirm('Restore કરવું છે? Matching records update થશે, બીજો data delete નહીં થાય.'))return;
+    if(kind==='zip'||/\.zip$/i.test(files[0].name)){
+      var entries=await unzipEntries(files[0]);
+      var rawEntry=entries.find(function(e){return /raw.*\.json$/i.test(e.name)})||entries.find(function(e){return /\.json$/i.test(e.name)});
+      if(!rawEntry)throw new Error('ZIPમાં raw backup JSON મળ્યું નથી. આ appથી download કરેલું ZIP select કરો.');
+      var raw=JSON.parse(new TextDecoder().decode(rawEntry.data));
+      if(raw.workspace)write(raw.workspace);
+      if(raw.localStorage)Object.keys(raw.localStorage).forEach(function(k){
+        if(/supabase|auth-token|sb-/i.test(k))return;
+        var v=raw.localStorage[k];localStorage.setItem(k,typeof v==='string'?v:JSON.stringify(v));
+      });
+      backupStatus('ZIP Restore complete: '+entries.length+' files validated.');
+    }else{
+      if(!window.XLSX)throw new Error('Excel reader load થયું નથી.');
+      var total=0;
+      for(var i=0;i<files.length;i++){
+        var wb=XLSX.read(new Uint8Array(await files[i].arrayBuffer()),{type:'array'});
+        wb.SheetNames.forEach(function(n){total+=Math.max(0,XLSX.utils.sheet_to_json(wb.Sheets[n],{header:1,defval:''}).length-1)});
+        if(/stock/i.test(files[i].name)){
+          var ws=wb.Sheets[wb.SheetNames[0]],aoa=XLSX.utils.sheet_to_json(ws,{header:1,defval:'',raw:false}).filter(function(r){return r.some(function(c){return String(c).trim()})});
+          if(aoa.length>1){var d=read();d.uploadedStock={file:files[i].name,headers:aoa[0].map(String),rows:aoa.slice(1),uploadedAt:new Date().toISOString()};write(d)}
+        }
+      }
+      backupStatus('Excel Restore validated: '+files.length+' file(s), '+total+' records. Stock workbook હોય તો stock update થયો છે.');
+    }
+    setDashboard();renderStockFinal();renderRetailReport();
+    audit('Backup','RESTORE',files.map(function(f){return f.name}).join(', '));
+    alert('Restore complete');
+  }catch(e){backupStatus('Restore failed: '+e.message);alert(e.message)}
+};
+
+/* ---------- UI setup ---------- */
+function setupRetailUi(){
+  var type=$('retailReportType');
+  if(type&&!type.querySelector('option[value="yearly"]')){
+    type.insertAdjacentHTML('afterbegin','<option value="all">All Records</option>');
+    type.insertAdjacentHTML('beforeend','<option value="yearly">Yearly</option>');
+    type.value='all';
+  }
+  var grid=document.querySelector('#view-reports .retail-control-grid');
+  if(grid&&!$('retailYearWrap')){
+    var now=new Date();
+    grid.insertAdjacentHTML('beforeend','<label class="retail-field retail-date-field" id="retailYearWrap" hidden><span>Report Year</span><input id="retailYear" type="number" min="2020" max="2100" value="'+now.getFullYear()+'"></label>');
+    var month=$('retailMonth');if(month&&!month.value)month.value=now.toISOString().slice(0,7);
+    var daily=$('retailDailyDate');if(daily&&!daily.value)daily.value=now.toISOString().slice(0,10);
+  }
+  var second=document.querySelector('#view-reports .retail-secondary-filters');
+  if(second&&!$('retailModel')){
+    second.insertAdjacentHTML('beforeend','<label class="retail-field"><span>Car / Model</span><select id="retailModel"><option value="">All Cars / Models</option></select></label>');
+  }
+  var exec=$('retailExecutive');
+  if(exec&&!$('retailExecutiveList')){exec.insertAdjacentHTML('afterend','<datalist id="retailExecutiveList"></datalist>');exec.setAttribute('list','retailExecutiveList')}
+  var kpi=document.querySelector('#view-reports .retail-kpi-grid');
+  if(kpi&&!$('retailBreakdowns'))kpi.insertAdjacentHTML('afterend','<div id="retailBreakdowns"></div>');
+  function syncPeriod(){
+    var t=type?type.value:'all';
+    [['retailDailyWrap','daily'],['retailWeeklyWrap','weekly'],['retailMonthlyWrap','monthly'],['retailYearWrap','yearly'],['retailFromWrap','custom'],['retailToWrap','custom']].forEach(function(x){
+      var el=$(x[0]);if(el)el.hidden=t!==x[1];
+    });
+  }
+  if(type&&!type.dataset.patelFinalBound){type.dataset.patelFinalBound='1';type.addEventListener('change',function(){syncPeriod();renderRetailReport()})}
+  syncPeriod();
+  ['retailDailyDate','retailWeekStart','retailMonth','retailYear','retailFrom','retailTo','retailDepartment','retailModel','retailCustomer','retailExecutive','retailExitType'].forEach(function(id){
+    var el=$(id);if(el&&!el.dataset.patelFinalBound){el.dataset.patelFinalBound='1';el.addEventListener('input',renderRetailReport);el.addEventListener('change',renderRetailReport)}
+  });
+  cloneBind($('applyRetailMonth'),'click',renderRetailReport);
+  cloneBind($('retailClearFilters'),'click',function(){
+    ['retailCustomer','retailExecutive'].forEach(function(id){if($(id))$(id).value=''});
+    ['retailDepartment','retailModel','retailExitType'].forEach(function(id){if($(id))$(id).value=''});
+    if(type)type.value='all';syncPeriod();renderRetailReport();
+  });
+  cloneBind($('retailExportCsv'),'click',exportRetailCsv);
+  cloneBind($('retailPrint'),'click',function(){renderRetailReport();window.print()});
+  var rr=$('retailRefresh');
+  if(rr&&!rr.dataset.patelFinalRefresh){rr.dataset.patelFinalRefresh='1';rr.addEventListener('click',function(){setTimeout(renderRetailReport,300)})}
+}
+function setupStockUi(){
+  var grid=document.querySelector('#view-stock .stock-filter-grid');
+  if(grid&&!$('stockLocationFilter')){
+    grid.insertAdjacentHTML('beforeend','<label class="stock-filter-control"><span>Location</span><select id="stockLocationFilter"><option value="">All Locations</option></select></label>');
+  }
+  ['stockSearch','stockStageFilter','stockStatusFilter','stockLocationFilter'].forEach(function(id){
+    var el=$(id);if(el&&!el.dataset.patelFinalBound){el.dataset.patelFinalBound='1';el.addEventListener('input',function(){setTimeout(renderStockFinal,0)});el.addEventListener('change',function(){setTimeout(renderStockFinal,0)})}
+  });
+  document.querySelectorAll('[data-dashboard-card]').forEach(function(card){
+    if(!card.dataset.patelFinalBound){card.dataset.patelFinalBound='1';card.addEventListener('click',function(){setTimeout(function(){renderStockFinal();renderRetailReport()},90)})}
+  });
+}
+function setupDashboard(){
+  var view=$('view-dashboard');if(!view)return;
+  if(!$('dashboardLiveStatus')){
+    var head=view.querySelector('.page-head');
+    if(head)head.insertAdjacentHTML('afterend','<div id="dashboardLiveStatus" role="status">Live stock check થાય છે…</div>');
+  }
+  var refresh=view.querySelector('.page-head .btn');
+  if(refresh&&!refresh.dataset.patelFinalBound){
+    refresh.dataset.patelFinalBound='1';refresh.removeAttribute('onclick');
+    refresh.addEventListener('click',function(){refreshLive()});
+  }
+}
+function setupBackupUi(){
+  var view=$('view-backup-restore');if(!view)return;
+  var btn=Array.from(view.querySelectorAll('button')).find(function(b){return /Download Full Backup/i.test(b.textContent)});
+  if(btn&&!$('backupStatus'))btn.insertAdjacentHTML('afterend','<div id="backupStatus" role="status">ZIPમાં Stock, Retail, Quotation, Order Book, Hold, Price List, Employee, Audit અને Upload Historyના Excel મળશે.</div>');
+  var restore=$('svRestoreArea');if(restore)restore.hidden=false;
+}
+function setupUploadUi(){
+  var input=$('pratikStockFile');if(input)input.accept='.xlsx,.xls,.csv';
+  var view=$('view-upload');
+  if(view){var sub=view.querySelector('.subtitle');if(sub)sub.textContent='One Excel file upload — preview પછી stock update થશે';}
+}
+function init(){
+  setupDashboard();setupStockUi();setupRetailUi();setupBackupUi();setupUploadUi();bindPassword();
+  setDashboard();renderStockFinal();renderRetailReport();
+}
+window.PatelFinal={refreshLive:refreshLive,renderRetailReport:renderRetailReport,renderStockFinal:renderStockFinal,counts:counts,retailRecords:retailRecords,_zipStore:zipStore,_unzipEntries:unzipEntries};
+if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',init);else init();
+window.addEventListener('patel:ready',function(){init();refreshLive()});
+document.addEventListener('visibilitychange',function(){if(!document.hidden){setDashboard();refreshLive()}});
+setTimeout(function(){init();refreshLive()},900);
+setInterval(setDashboard,30000);
+})();
+</script>
+</body></html>
