@@ -1956,6 +1956,26 @@ body{background:#F5F8FC!important;color:#1D2733!important}
 [data-group="commercial"],[data-sub="commercial"],[data-group="llm"],[data-sub="llm"],.commercial-kpi,.llm-kpi{display:none!important}
 
 </style>
+
+<style id="layout-final-v1">
+/* Layout FINAL: no Personal/EV department, one big dashboard, full size */
+.main{max-width:none!important;width:auto}
+.big-dashboard-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;margin:0 0 20px;width:100%}
+.big-stock-card{position:relative;display:flex;flex-direction:column;align-items:flex-start;gap:8px;min-height:178px;padding:22px;border:1px solid #DCE6F1;border-radius:16px;background:linear-gradient(145deg,#fff,#EAF3FC);color:#1D2733;text-align:left;box-shadow:0 5px 18px rgba(0,59,122,.07);cursor:pointer;transition:transform .18s,border-color .18s,box-shadow .18s}
+.big-stock-card:before{content:"";position:absolute;left:0;top:0;bottom:0;width:5px;border-radius:16px 0 0 16px;background:#003B7A}
+.big-stock-card:hover{transform:translateY(-3px);border-color:#003B7A;box-shadow:0 10px 26px rgba(0,59,122,.14)}
+.big-stock-card:focus-visible{outline:3px solid #1674C860;outline-offset:2px}
+.big-card-label{font-size:16px;font-weight:850;letter-spacing:.2px;color:#003B7A}
+.big-card-value{font-size:48px;line-height:1;font-weight:950;letter-spacing:-1px;font-variant-numeric:tabular-nums}
+.big-card-sub{font-size:12px;font-weight:650;color:#52657A}
+.big-card-foot{margin-top:auto;font-size:12px;font-weight:800;color:#0057B8}
+.card-free{background:linear-gradient(145deg,#fff,#EAF0FF)}.card-allotted{background:linear-gradient(145deg,#fff,#EEF4FF)}
+.card-hold{background:linear-gradient(145deg,#fff,#FFF4E0)}.card-hold:before{background:#E58A20}
+.card-retail{background:linear-gradient(145deg,#fff,#E8F7F0)}.card-retail:before{background:#11845C}
+.card-transit{background:linear-gradient(145deg,#fff,#F3EEFF)}.card-transit:before{background:#7954C8}
+@media(max-width:1150px){.big-dashboard-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:680px){.main{margin-left:0!important;padding:calc(var(--topbar) + 16px) 13px 30px!important}.big-dashboard-grid{grid-template-columns:1fr;gap:12px}.big-stock-card{min-height:150px;padding:19px}.big-card-value{font-size:42px}.big-card-label{font-size:15px}}
+</style>
 </head>
 <body class="auth-locked">
 <div id="authGate" role="dialog" aria-modal="true" aria-label="Patel Hyundai login">
@@ -1990,26 +2010,15 @@ body{background:#F5F8FC!important;color:#1D2733!important}
 <div class="mobile-scrim" id="scrim"></div>
 <aside class="sidebar" id="sidebar">
  <button class="nav-item" data-page="dashboard"><svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg>Dashboard</button>
- <div class="nav-section">DEPARTMENTS</div>
- <button class="nav-item group" data-group="personal" aria-expanded="false" type="button"><span class="dept-icon personal"><svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="7" width="18" height="12" rx="2"/><path d="M7 7l2-3h6l2 3M7 12h.01M17 12h.01M7 19v2m10-2v2"/></svg></span>Personal<span class="dept-toggle-arrow" aria-hidden="true">›</span></button>
- <div class="subnav" data-sub="personal">
-  <button class="nav-item" data-page="stock-personal"><svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M3 7h18v14H3zM3 7l3-4h12l3 4M8 11h8"/></svg>Stock Register</button>
-  <button class="nav-item" data-page="stock-hold-personal"><svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>Stock Hold Management</button>
+ <div class="nav-section">MENU</div>
+  <button class="nav-item" data-page="stock"><svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M3 7h18v14H3zM3 7l3-4h12l3 4M8 11h8"/></svg>Stock Register</button>
+  <button class="nav-item" data-page="stock-hold-central"><svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>Hold Register</button>
   <button class="nav-item" data-page="quotation"><svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M7 3h8l5 5v13H7a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2Z"/><path d="M15 3v6h5M9 13h7M9 17h7"/></svg>Quotation</button>
   <button class="nav-item" data-page="quotation-management"><svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M7 3h8l5 5v13H7a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2Z"/><path d="M15 3v6h5M9 13h7M9 17h7"/></svg>Quotation Management</button>
-  <button class="nav-item" data-page="otf-personal"><svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M7 3h8l5 5v13H7a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2Z"/><path d="M15 3v6h5M9 13h7M9 17h7"/></svg>OTF Order Book</button>
-  <button class="nav-item" data-page="otf-management-personal"><svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M7 3h8l5 5v13H7a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2Z"/><path d="M15 3v6h5M9 13h7M9 17h7"/></svg>OTF Management</button>
- </div>
- <button class="nav-item group" data-group="ev" aria-expanded="false" type="button"><span class="dept-icon ev"><svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="m13 2-3 8h7l-6 12 2-9H6l7-11Z"/></svg></span>EV<span class="dept-toggle-arrow" aria-hidden="true">›</span></button>
- <div class="subnav" data-sub="ev">
-  <button class="nav-item" data-page="stock-ev"><svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M3 7h18v14H3zM3 7l3-4h12l3 4M8 11h8"/></svg>Stock Register</button>
-  <button class="nav-item" data-page="stock-hold-ev"><svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>Stock Hold Management</button>
-  <button class="nav-item" data-page="ev-quotation"><svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M7 3h8l5 5v13H7a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2Z"/><path d="M15 3v6h5M9 13h7M9 17h7"/></svg>Quotation</button>
-  <button class="nav-item" data-page="ev-management"><svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M7 3h8l5 5v13H7a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2Z"/><path d="M15 3v6h5M9 13h7M9 17h7"/></svg>Quotation Management</button>
-  <button class="nav-item" data-page="otf-ev"><svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M7 3h8l5 5v13H7a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2Z"/><path d="M15 3v6h5M9 13h7M9 17h7"/></svg>OTF Order Book</button>
-  <button class="nav-item" data-page="otf-management-ev"><svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M7 3h8l5 5v13H7a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2Z"/><path d="M15 3v6h5M9 13h7M9 17h7"/></svg>OTF Management</button>
- </div>
- <div class="nav-section">WORKSPACE</div>
+  <button class="nav-item" data-page="otf"><svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M7 3h8l5 5v13H7a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2Z"/><path d="M15 3v6h5M9 13h7M9 17h7"/></svg>OTF</button>
+  <button class="nav-item" data-page="order-book"><svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M7 3h8l5 5v13H7a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2Z"/><path d="M15 3v6h5M9 13h7M9 17h7"/></svg>Order Book</button>
+  <button class="nav-item" data-page="otf-management"><svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M7 3h8l5 5v13H7a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2Z"/><path d="M15 3v6h5M9 13h7M9 17h7"/></svg>OTF Management</button>
+  <div class="nav-section">WORKSPACE</div>
  <button class="nav-item" data-page="price-list"><svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 4h16v16H4zM8 8h8M8 12h5M8 16h8"/><path d="M16 11v4"/></svg>Price List</button>
  <button class="nav-item" data-page="employees"><svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="9" cy="8" r="3"/><path d="M3 20v-1a6 6 0 0 1 12 0v1M16 5a3 3 0 0 1 0 6m2 3a5 5 0 0 1 3 5v1"/></svg>Employee Management</button>
  <button class="nav-item" data-page="audit"><svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M5 4h14v16H5zM8 8h8M8 12h8M8 16h5"/><path d="m3 7 2-2m14 0 2 2"/></svg>Audit History</button>
@@ -2022,21 +2031,15 @@ body{background:#F5F8FC!important;color:#1D2733!important}
 <main class="main" id="main">
 <section class="view active" id="view-dashboard">
  <div class="page-head"><div><div class="eyebrow">PATEL HYUNDAI</div><h1>Dashboard</h1><div class="subtitle">Your stock and dealership operations at a glance</div></div><button class="btn" onclick="toast('Dashboard refreshed')">⟳ &nbsp;Refresh</button></div>
- <div class="department-kpi-grid" aria-label="Department stock overview">
-  <button class="department-kpi personal-kpi" data-department="Personal" data-dept-key="personal" type="button">
-   <span class="kpi-top"><span class="kpi-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="7" width="18" height="12" rx="2"/><path d="M7 7l2-3h6l2 3M7 12h.01M17 12h.01M7 19v2m10-2v2"/></svg></span><span class="kpi-label">PERSONAL</span></span>
-   <span class="kpi-total"><strong>00</strong><small>Main Stock</small></span>
-   <div class="dashboard-status-grid" aria-label="Main and available stock"><div class="dashboard-status-item status-main"><span class="status-value">00</span><span class="status-caption">Main Stock</span><small class="status-subtitle">OPEN + ALLOTED + HOLD</small></div><div class="dashboard-status-item status-free"><span class="status-value">00</span><span class="status-caption">Free Stock</span><small class="status-subtitle">OPEN</small></div><div class="dashboard-status-item status-allotted"><span class="status-value">00</span><span class="status-caption">Allotted</span></div><div class="dashboard-status-item status-hold"><span class="status-value">00</span><span class="status-caption">Hold</span></div></div>
-   <span class="kpi-foot">View Personal Stock Register <b>→</b></span>
-  </button>
-  <button class="department-kpi ev-kpi" data-department="EV" data-dept-key="ev" type="button">
-   <span class="kpi-top"><span class="kpi-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="m13 2-3 8h7l-6 12 2-9H6l7-11Z"/></svg></span><span class="kpi-label">EV</span></span>
-   <span class="kpi-total"><strong>00</strong><small>Main Stock</small></span>
-   <div class="dashboard-status-grid" aria-label="Main and available stock"><div class="dashboard-status-item status-main"><span class="status-value">00</span><span class="status-caption">Main Stock</span><small class="status-subtitle">OPEN + ALLOTED + HOLD</small></div><div class="dashboard-status-item status-free"><span class="status-value">00</span><span class="status-caption">Free Stock</span><small class="status-subtitle">OPEN</small></div><div class="dashboard-status-item status-allotted"><span class="status-value">00</span><span class="status-caption">Allotted</span></div><div class="dashboard-status-item status-hold"><span class="status-value">00</span><span class="status-caption">Hold</span></div></div>
-   <span class="kpi-foot">View EV Stock Register <b>→</b></span>
-  </button>
- </div>
- <div class="card quick-access-card"><div class="card-head"><div><div class="card-title">Quick Access</div><div class="card-desc">Your most-used tools, one tap away</div></div><span class="pill red">SHORTCUTS</span></div><div class="card-body"><div class="quick-grid">
+ <div class="big-dashboard-grid" aria-label="Stock overview">
+   <button class="big-stock-card card-main" type="button" data-dashboard-card="main" data-open-page="stock" data-stage="All" data-status="All"><span class="big-card-label">Main Stock</span><span class="big-card-value" data-count="main">00</span><span class="big-card-sub">OPEN + ALLOTTED + HOLD</span><span class="big-card-foot">Open Register <b>→</b></span></button>
+   <button class="big-stock-card card-free" type="button" data-dashboard-card="free" data-open-page="stock" data-stage="OPEN" data-status="All"><span class="big-card-label">Free Stock</span><span class="big-card-value" data-count="free">00</span><span class="big-card-sub">OPEN</span><span class="big-card-foot">Open Register <b>→</b></span></button>
+   <button class="big-stock-card card-allotted" type="button" data-dashboard-card="allotted" data-open-page="stock" data-stage="ALLOTED" data-status="All"><span class="big-card-label">Allotted</span><span class="big-card-value" data-count="allotted">00</span><span class="big-card-sub">Allotted vehicles</span><span class="big-card-foot">Open Register <b>→</b></span></button>
+   <button class="big-stock-card card-hold" type="button" data-dashboard-card="hold" data-open-page="stock-hold-central" data-stage="" data-status=""><span class="big-card-label">Hold</span><span class="big-card-value" data-count="hold">00</span><span class="big-card-sub">Hold vehicles</span><span class="big-card-foot">Open Register <b>→</b></span></button>
+   <button class="big-stock-card card-retail" type="button" data-dashboard-card="retail" data-open-page="reports" data-stage="" data-status=""><span class="big-card-label">Retail</span><span class="big-card-value" data-count="retail">00</span><span class="big-card-sub">Retail vehicles</span><span class="big-card-foot">Open Register <b>→</b></span></button>
+   <button class="big-stock-card card-transit" type="button" data-dashboard-card="transit" data-open-page="stock" data-stage="All" data-status="In Transit"><span class="big-card-label">Transit</span><span class="big-card-value" data-count="transit">00</span><span class="big-card-sub">In Transit vehicles</span><span class="big-card-foot">Open Register <b>→</b></span></button>
+  </div>
+<div class="card quick-access-card"><div class="card-head"><div><div class="card-title">Quick Access</div><div class="card-desc">Your most-used tools, one tap away</div></div><span class="pill red">SHORTCUTS</span></div><div class="card-body"><div class="quick-grid">
  <button class="quick" data-go="stock" data-priority="1"><span class="quick-icon blue-icon">▤</span><b>Stock Register</b><span>View vehicle stock</span><em>Open workspace →</em></button>
  <button class="quick" data-go="stock-hold-central" data-priority="2"><span class="quick-icon orange-icon">▣</span><b>Stock Hold</b><span>Manage stock hold requests</span><em>Open workspace →</em></button>
  <button class="quick" data-go="quotation" data-priority="3"><span class="quick-icon red-icon">＋</span><b>New Quotation</b><span>Create a customer quotation</span><em>Open workspace →</em></button>
@@ -2178,8 +2181,8 @@ body{background:#F5F8FC!important;color:#1D2733!important}
  
 </section>
 <section class="view" id="view-stock">
- <div class="page-head stock-page-head"><div><div class="breadcrumb">← Dashboard</div><div class="eyebrow">PATEL HYUNDAI</div><h1 id="stockPageTitle">Personal — Stock Register</h1><div class="subtitle" id="stockPageSubtitle">Personal · Live operational workspace</div></div><div class="stock-page-actions"><button class="btn stock-refresh-button" type="button" onclick="toast('Stock refreshed')">⟳ &nbsp;Refresh</button><button class="btn" type="button" id="stockPrintPdfButton" onclick="window.openStockPrintPreview?.()">Print / PDF</button><button class="btn" type="button" id="stockExportExcelButton" onclick="window.exportStockRegisterExcel?.()">↓ &nbsp;Save as Excel</button></div></div>
- <div class="toolbar stock-toolbar"><div class="search stock-search"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="m16 16 5 5"/></svg><input placeholder="Search chassis, model, variant, colour, customer..." id="stockSearch"></div><div class="stock-filter-grid"><label class="stock-filter-control"><span>Department</span><select id="stockDepartmentFilter"><option>All Accessible Departments</option></select></label><label class="stock-filter-control"><span>Stock Status</span><select id="stockStatusFilter"><option value="All">All Statuses</option><option value="In Transit">In Transit</option><option value="Received / In Stock">Received / In Stock</option><option value="Delivered">Delivered</option></select></label><label class="stock-filter-control"><span>Stock Stage</span><select id="stockStageFilter"><option value="All" selected>All Records</option><option value="OPEN">OPEN</option><option value="ALLOTED">ALLOTED</option><option value="HOLD">HOLD</option><option value="DEALER">DEALER</option><option value="BILLING DONE">BILLING DONE</option><option value="DEMO">DEMO</option></select></label></div></div>
+ <div class="page-head stock-page-head"><div><div class="breadcrumb">← Dashboard</div><div class="eyebrow">PATEL HYUNDAI</div><h1 id="stockPageTitle">Stock Register</h1><div class="subtitle" id="stockPageSubtitle">Patel Hyundai · Live operational workspace</div></div><div class="stock-page-actions"><button class="btn stock-refresh-button" type="button" onclick="toast('Stock refreshed')">⟳ &nbsp;Refresh</button><button class="btn" type="button" id="stockPrintPdfButton" onclick="window.openStockPrintPreview?.()">Print / PDF</button><button class="btn" type="button" id="stockExportExcelButton" onclick="window.exportStockRegisterExcel?.()">↓ &nbsp;Save as Excel</button></div></div>
+ <div class="toolbar stock-toolbar"><div class="search stock-search"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="m16 16 5 5"/></svg><input placeholder="Search chassis, model, variant, colour, customer..." id="stockSearch"></div><div class="stock-filter-grid"><label class="stock-filter-control" style="display:none"><span>Department</span><select id="stockDepartmentFilter"><option>All Accessible Departments</option></select></label><label class="stock-filter-control"><span>Stock Status</span><select id="stockStatusFilter"><option value="All">All Statuses</option><option value="In Transit">In Transit</option><option value="Received / In Stock">Received / In Stock</option><option value="Delivered">Delivered</option></select></label><label class="stock-filter-control"><span>Stock Stage</span><select id="stockStageFilter"><option value="All" selected>All Records</option><option value="OPEN">OPEN</option><option value="ALLOTED">ALLOTED</option><option value="HOLD">HOLD</option><option value="DEALER">DEALER</option><option value="BILLING DONE">BILLING DONE</option><option value="DEMO">DEMO</option></select></label></div></div>
  <div class="card"><div class="card-head"><div class="card-title">0 records · Add or import stock to begin</div><button class="btn primary small" id="addVehicle">＋ Add Vehicle</button></div><div class="card-body" id="vehicleForm" style="display:none"><div class="form-grid"><div class="field" id="stockNewVehicleDepartmentWrap"><label>Department</label><select id="stockDepartmentForNewVehicle" class="field"></select></div><div class="field"><label>Chassis Number</label><input placeholder="Enter chassis number"></div><div class="field"><label>Excel Number</label><input></div><div class="field"><label>Model</label><input></div><div class="field"><label>Variant</label><input></div><div class="field"><label>Seating</label><input></div><div class="field"><label>Colour</label><input></div><div class="field"><label>Manufacturing Year</label><input></div><div class="field"><label>OEM Invoice Date</label><input type="date"></div><div class="field"><label>Engine Number</label><input></div><div class="field"><label>SC Name</label><input></div><div class="field"><label>Customer Name</label><input></div><div class="field"><label>Status</label><select><option>Received / In Stock</option><option>Delivered</option></select></div><div class="field"><label>Stage</label><select><option>OPEN</option><option>HOLD</option><option>ALLOTED</option></select></div><div class="field"><label>Place</label><input></div></div><div style="text-align:right;margin-top:14px"><button class="btn primary" onclick="toast('Demo only — connect database to save')">Save Vehicle</button></div></div>
  <div class="table-wrap"><table id="stockTable"><thead><tr><th>HOLD / ACTIONS</th><th>SR.NO</th><th>MODEL</th><th>VARIENTS</th><th>SEATING</th><th>COLOR</th><th>MFG YEAR</th><th>OEM INVOICE DATE</th><th>CHASSIS NUMBER</th><th>ENGINE NUMBER</th><th>STATUS</th><th>PLACE</th><th>AGEING</th><th>STAGE</th><th>SC NAME</th><th>CUSTOMER NAME</th><th>ALLOTED DATE</th><th>ALLOTED AGEING</th></tr></thead><tbody><tr><td colspan="19" class="empty">No stock records yet. Import the STOCK worksheet to begin.</td></tr></tbody></table></div></div>
 </section>
@@ -2444,7 +2447,7 @@ document.querySelectorAll('[data-page]').forEach(b=>b.addEventListener('click',(
  const quoteRoute={'quotation':'Personal','quotation-management':'Personal','ev-quotation':'EV','ev-management':'EV','commercial-quotation':'Commercial','commercial-management':'Commercial','llm-quotation':'LMM','llm-management':'LMM'};
  if(quoteRoute[page]){
   if(window.PatelBackend && !window.PatelBackend.canAccessDepartment?.(quoteRoute[page])){toast('You do not have access to the '+quoteRoute[page]+' department.');return;}
-  currentQuoteDepartment=quoteRoute[page];loadDepartmentQuotes();refreshQuotePriceSuggestions();showPage(page.includes('management')?'quotation-management':'quotation');document.getElementById('quotationPageTitle').textContent=currentQuoteDepartment+' — Quotation';document.querySelectorAll('.nav-item').forEach(n=>n.classList.toggle('active',n===b));updateQuoteNumber();calc();renderQuoteManagement();return;}
+  currentQuoteDepartment=quoteRoute[page];loadDepartmentQuotes();refreshQuotePriceSuggestions();showPage(page.includes('management')?'quotation-management':'quotation');document.getElementById('quotationPageTitle').textContent='Quotation';document.querySelectorAll('.nav-item').forEach(n=>n.classList.toggle('active',n===b));updateQuoteNumber();calc();renderQuoteManagement();return;}
  if(page.startsWith('stock-hold-')){showPage('stock-hold-central');holdRender();return;}
  const deptKey=['personal','ev','commercial','llm'].find(k=>page.endsWith('-'+k));
  if(deptKey && (page.startsWith('stock-') || page.startsWith('stock-management-') || page.startsWith('stock-hold-'))){
@@ -3011,7 +3014,7 @@ function setQuotationDepartment(department){
  currentQuoteDepartment=department;
  loadDepartmentQuotes();
  window.PatelBackend?.refreshQuotationSalesConsultants?.(department)?.catch?.(error=>console.warn('Sales Consultant list refresh failed:',error));
- const title=document.getElementById('quotationPageTitle');if(title)title.textContent=department+' — Quotation';
+ const title=document.getElementById('quotationPageTitle');if(title)title.textContent='Quotation';
  document.querySelectorAll('.nav-item').forEach(n=>n.classList.toggle('active',n.dataset.page===({Personal:'quotation',EV:'ev-quotation',Commercial:'commercial-quotation',LMM:'llm-quotation'}[department])));
  updateQuoteNumber();renderQuoteManagement();return true;
 }
@@ -3028,7 +3031,7 @@ window.startQuotationFromStock=async function(vehicle){
  document.getElementById('qColour').value=vehicle.colour||'';
  document.getElementById('qSalesPerson').value=window.PatelBackend?.profile?.user_id||window.PatelBackend?.user?.id||'';
  document.getElementById('qSalesMobile').value=window.PatelBackend?.profile?.phone||'';
- document.getElementById('quotationPageTitle').textContent=currentQuoteDepartment+' — Quotation';
+ document.getElementById('quotationPageTitle').textContent='Quotation';
  updateQuoteNumber();
  try{
   await window.PatelBackend?.loadPriceLists?.();
@@ -3037,7 +3040,7 @@ window.startQuotationFromStock=async function(vehicle){
   else{quoteClearPriceListRows();const status=document.getElementById('qPriceListStatus');if(status)status.textContent='Vehicle selected from '+currentQuoteDepartment+' Stock. No matching Price List variant found; select the exact Price List variant below.';}
  }catch(error){console.error(error);toast('Vehicle selected, but Price List could not be loaded: '+error.message);}
  window.scrollTo({top:0,behavior:'smooth'});
- toast(currentQuoteDepartment+' quotation opened with selected vehicle.');
+ toast('Quotation opened with selected vehicle.');
 };
 function quotePriceNorm(value){
  return String(value||'').toUpperCase().replace(/\+/g,' PLUS ').replace(/\bBS[\s_.-]*6(?:\.?2)?\b/g,' ').replace(/\bREFRESH\b|\bNEW\b|\bLAUNCH\b/g,' ').replace(/\bOPTIONAL\b/g,' OPT ').replace(/[^A-Z0-9]+/g,' ').trim().split(/\s+/).filter(Boolean).map(t=>t==='OPT'?'O':t);
@@ -3263,6 +3266,37 @@ quoteDiscounts.addEventListener('change',calc);
   });
   document.getElementById('logoutBtn').addEventListener('click',async()=>{
     await client.auth.signOut();location.reload();
+  });
+})();
+</script>
+
+<script id="layout-final-js">
+(function(){
+  function openRegister(card){
+    var page=card.dataset.openPage;
+    if(page==='stock'){
+      var stage=document.getElementById('stockStageFilter');
+      var status=document.getElementById('stockStatusFilter');
+      if(stage&&card.dataset.stage)stage.value=card.dataset.stage;
+      if(status&&card.dataset.status)status.value=card.dataset.status;
+      if(stage)stage.dispatchEvent(new Event('change',{bubbles:true}));
+      if(status)status.dispatchEvent(new Event('change',{bubbles:true}));
+      var t=document.getElementById('stockPageTitle'); if(t)t.textContent='Stock Register';
+      var st=document.getElementById('stockPageSubtitle'); if(st)st.textContent='Patel Hyundai · Live operational workspace';
+    }
+    if(typeof showPage==='function')showPage(page);
+    if(page==='stock-hold-central'&&typeof holdRender==='function')holdRender();
+    document.querySelectorAll('.nav-item').forEach(function(n){n.classList.toggle('active',n.dataset.page===page)});
+  }
+  document.querySelectorAll('[data-dashboard-card]').forEach(function(card){
+    card.addEventListener('click',function(){openRegister(card)});
+  });
+  // OTF and Order Book both open existing OTF Order Book view
+  document.querySelectorAll('[data-page="otf"],[data-page="order-book"]').forEach(function(b){
+    b.addEventListener('click',function(){
+      if(typeof showPage==='function')showPage('otf-order-book');
+      document.querySelectorAll('.nav-item').forEach(function(n){n.classList.toggle('active',n===b)});
+    });
   });
 })();
 </script>
