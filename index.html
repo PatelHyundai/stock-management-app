@@ -2108,7 +2108,7 @@ body{background:#F5F8FC!important;color:#1D2733!important}
     <summary>＋ Company, terms &amp; bank details (already filled)</summary>
     <div class="q-section-heading">Company Details</div>
     <div class="q-form-grid">
-     <label>PAN No.<input id="qPan" value="AAMCS1007J" readonly></label>
+     <label>PAN No.<input id="qPan" value="" placeholder="To be configured" readonly></label>
      <label>Company GSTIN / UIN<input id="qGstin" value="" readonly></label>
      <label>Contact Person<input id="qContactPerson" value="" readonly autocomplete="name"></label>
      <label>Contact Person Mobile<input id="qContactMobile" value="" readonly type="tel" inputmode="numeric" autocomplete="tel"></label>
@@ -2939,13 +2939,13 @@ function getQuotePayload(){
  const salesPerson=salesSelect?.selectedOptions?.[0]?.textContent?.trim()||'';
  const salesConsultantId=salesSelect?.value||'';
  const branchDetails=window.patelGetQuoteBranchDetails?.(window.PatelBackend?.profile?.city)||{};
- return {no:document.getElementById('quoteNumber').textContent,department:currentQuoteDepartment,customer,phone,address:v('qAddress'),vehicleNos:v('qVehicleNos'),date:savedAt.date,dateTime:savedAt.dateTime,createdAt:savedAt.createdAt,hypo:v('qHypo'),model,variant:v('qVariant'),colour:v('qColour'),vehicle:model+(v('qVariant')?' · '+v('qVariant'):''),by:salesPerson||'Not specified',salesPerson,salesConsultantId,salesMobile:v('qSalesMobile'),pan:v('qPan'),gstin:v('qGstin'),contactPerson:v('qContactPerson'),contactMobile:v('qContactMobile'),email:v('qEmail'),branchAddress:v('qBranchAddress'),helpline:v('qHelpline'),terms:branchDetails.terms||['All payments in favour of PATEL HYUNDAI','Kindly insist for receipt of all payments made.','Subject to availability of stock & colour.','Price prevailing at the time of delivery shall be applicable.','Prices are subject to change without any notice.','Subject to Bhavnagar Jurisdiction.'],bank:branchDetails.bank_details||{accountName:'PATEL HYUNDAI',bank:'To be configured',account:'To be configured',ifsc:'To be configured',branch:'To be configured'},total:totals.total,subtotal:totals.subtotal,discount:totals.discount,amountWords:numberWordsIndian(totals.total),status:'APPROVED',prints:0,items};
+ return {no:document.getElementById('quoteNumber').textContent,department:currentQuoteDepartment,customer,phone,address:v('qAddress'),customerGstin:v('qCustomerGSTIN'),vehicleNos:v('qVehicleNos'),date:savedAt.date,dateTime:savedAt.dateTime,createdAt:savedAt.createdAt,hypo:v('qHypo'),model,variant:v('qVariant'),colour:v('qColour'),vehicle:model+(v('qVariant')?' · '+v('qVariant'):''),by:salesPerson||'Not specified',salesPerson,salesConsultantId,salesMobile:v('qSalesMobile'),pan:v('qPan'),gstin:v('qGstin'),contactPerson:v('qContactPerson'),contactMobile:v('qContactMobile'),email:v('qEmail'),branchAddress:v('qBranchAddress'),helpline:v('qHelpline'),terms:branchDetails.terms||['All payments in favour of PATEL HYUNDAI','Kindly insist for receipt of all payments made.','Subject to availability of stock & colour.','Price prevailing at the time of delivery shall be applicable.','Prices are subject to change without any notice.','Subject to Bhavnagar Jurisdiction.'],bank:branchDetails.bank_details||{accountName:'PATEL HYUNDAI',bank:'To be configured',account:'To be configured',ifsc:'To be configured',branch:'To be configured'},total:totals.total,subtotal:totals.subtotal,discount:totals.discount,amountWords:numberWordsIndian(totals.total),status:'APPROVED',prints:0,items};
 }
 function renderQuoteManagement(){
  const body=document.getElementById('quoteManagementRows');if(!body)return;
  const search=String(document.getElementById('quotationRegisterSearch')?.value||'').trim().toLowerCase();
  const rows=(quoteRecords||[]).map((q,i)=>({q,i})).filter(({q})=>!search||[q.no,q.customer,q.phone,q.vehicle,q.department,q.by].some(v=>String(v||'').toLowerCase().includes(search)));
- body.innerHTML=rows.map(({q,i})=>`<tr><td class="strong">${esc(q.no)}</td><td>${esc(q.customer)}</td><td class="qm-mobile">${esc(q.phone||'—')}</td><td>${esc(q.vehicle)}</td><td>${esc(q.dateTime||q.date||'—')}</td><td>${esc(q.department||currentQuoteDepartment)}</td><td>${esc(q.by)}</td><td>${money(q.discount)}</td><td>${money(q.total)}</td><td><span class="pill green">${esc(q.status||'ACTIVE')}</span></td><td><b>${q.prints||0}</b></td><td><div class="qm-action"><button class="btn small" onclick="printSavedQuote(${i})">PDF / Print</button><button class="btn small" onclick="downloadSavedQuoteHTML(${i})">HTML</button></div></td></tr>`).join('')||'<tr><td colspan="12">No quotations saved for '+esc(currentQuoteDepartment)+'.</td></tr>';
+ body.innerHTML=rows.map(({q,i})=>`<tr><td class="strong">${esc(q.no)}</td><td>${esc(q.customer)}</td><td class="qm-mobile">${esc(q.phone||'—')}</td><td>${esc(q.vehicle)}</td><td>${esc(q.dateTime||q.date||'—')}</td><td>${esc(q.department||currentQuoteDepartment)}</td><td>${esc(q.by)}</td><td>${money(q.discount)}</td><td>${money(q.total)}</td><td><span class="pill green">${esc(q.status||'ACTIVE')}</span></td><td><b>${q.prints||0}</b></td><td><div class="qm-action"><button class="btn small" onclick="printSavedQuote(${i})">PDF Print</button><button class="btn small" onclick="editSavedQuote(${i})">Edit</button><button class="btn small danger" onclick="deleteSavedQuote(${i})">Delete</button></div></td></tr>`).join('')||'<tr><td colspan="12">No quotations saved for '+esc(currentQuoteDepartment)+'.</td></tr>';
  document.getElementById('qmTotal').textContent=quoteRecords.length;
  document.getElementById('qmPending').textContent='0';
  document.getElementById('qmApproved').textContent=quoteRecords.length;
@@ -2954,11 +2954,79 @@ function renderQuoteManagement(){
 }
 function approveQuote(i){if(!quoteRecords[i])return;quoteRecords[i].status='APPROVED';saveRecords();renderQuoteManagement();toast('Quotation approved in '+currentQuoteDepartment)}
 function printSavedQuote(i){const q=quoteRecords[i];if(!q)return;q.prints=(q.prints||0)+1;saveRecords();renderQuoteManagement();printQuoteDocument(q)}
+let editingQuoteIndex=null;
 function saveQuote(printAfter){
- const q=getQuotePayload();if(!q)return;
- quoteRecords.unshift(q);saveRecords();renderQuoteManagement();updateQuoteNumber();toast(currentQuoteDepartment+' quotation saved');
- if(printAfter)printSavedQuote(0);
+ const q=getQuotePayload();if(!q)return null;
+ let savedIndex=0;
+ if(editingQuoteIndex!==null&&quoteRecords[editingQuoteIndex]){
+  const old=quoteRecords[editingQuoteIndex];
+  q.no=old.no;q.date=old.date;q.dateTime=old.dateTime;q.createdAt=old.createdAt;
+  q.prints=old.prints||0;q.status=old.status||q.status;
+  quoteRecords[editingQuoteIndex]=q;savedIndex=editingQuoteIndex;
+  toast('Quotation updated');
+ }else{
+  quoteRecords.unshift(q);savedIndex=0;
+  toast(currentQuoteDepartment+' quotation saved');
+ }
+ editingQuoteIndex=null;
+ const saveBtn=document.getElementById('saveQuote');if(saveBtn)saveBtn.textContent='Save Quotation';
+ saveRecords();renderQuoteManagement();updateQuoteNumber();
+ if(printAfter)printSavedQuote(savedIndex);
+ return savedIndex;
 }
+// Print function adapted to Hyundai local register:
+// Print Quotation saves/updates the current form first, then prints the saved record.
+window.printCurrentSavedQuote=function(){saveQuote(true);};
+function editSavedQuote(i){
+ const q=quoteRecords[i];if(!q){toast('Quotation record not found.');return;}
+ editingQuoteIndex=i;
+ currentQuoteDepartment=q.department||currentQuoteDepartment;
+ showPage('quotation');
+ const set=(id,v)=>{const el=document.getElementById(id);if(el)el.value=v??'';};
+ set('qCustomer',q.customer);set('qPhone',q.phone);set('qDate',q.dateTime||q.date);
+ set('qAddress',q.address);set('qCustomerGSTIN',q.customerGstin||q.gstinCustomer||'');
+ set('qVehicleNos',q.vehicleNos||1);set('qHypo',q.hypo);
+ set('qVehicle',q.model||String(q.vehicle||'').split(' · ')[0]);
+ set('qVariant',q.variant||String(q.vehicle||'').split(' · ')[1]||'');
+ set('qColour',q.colour);set('qSalesMobile',q.salesMobile);
+ const sales=document.getElementById('qSalesPerson');
+ if(sales&&q.salesConsultantId)sales.value=q.salesConsultantId;
+ const num=document.getElementById('quoteNumber');if(num)num.textContent=q.no||'';
+ charges.innerHTML=defaultQuoteChargeMarkup;quoteDiscounts.innerHTML=defaultQuoteDiscountMarkup;
+ const norm=s=>String(s||'').trim().toLowerCase().replace(/[^a-z0-9]+/g,' ');
+ const chargeRows=[...charges.querySelectorAll('.charge-row')];
+ const used=new Set();
+ (q.items||[]).filter(it=>!it.discount).forEach(it=>{
+  let row=chargeRows.find(r=>!used.has(r)&&norm(r.querySelector('.amount')?.dataset?.charge||r.querySelector('.q-charge-name')?.textContent)===norm(it.name));
+  if(!row){
+   row=document.createElement('div');row.className='charge-row';row.dataset.customCharge='true';
+   row.innerHTML='<span class="charge-index"></span><input class="q-charge-name q-charge-editable" type="text" aria-label="Charge or accessory name"><div class="amount-wrap"><span>₹</span><input class="amount" type="text" inputmode="decimal" autocomplete="off" placeholder="0.00"></div><button class="icon-btn remove-charge" aria-label="Remove charge">×</button>';
+   row.querySelector('.q-charge-name').value=it.name||'Other Charge';
+   charges.appendChild(row);chargeRows.push(row);
+  }
+  used.add(row);
+  const input=row.querySelector('.amount');if(input)input.value=Number(it.amount||0)?Number(it.amount).toFixed(2):'';
+ });
+ const discounts=(q.items||[]).filter(it=>it.discount);
+ [...quoteDiscounts.querySelectorAll('.charge-row')].forEach((row,idx)=>{
+  const input=row.querySelector('.amount');
+  if(input)input.value=discounts[idx]&&Number(discounts[idx].amount||0)?Number(discounts[idx].amount).toFixed(2):'';
+ });
+ const saveBtn=document.getElementById('saveQuote');if(saveBtn)saveBtn.textContent='Save Changes';
+ renumberCharges();calc();
+ toast('Quotation loaded for editing.');
+}
+window.editSavedQuote=editSavedQuote;
+function deleteSavedQuote(i){
+ const q=quoteRecords[i];if(!q){toast('Quotation record not found.');return;}
+ if(!confirm('Delete quotation '+(q.no||'')+' for '+(q.customer||'')+'? This cannot be undone.'))return;
+ quoteRecords.splice(i,1);
+ if(editingQuoteIndex===i)editingQuoteIndex=null;
+ else if(editingQuoteIndex!==null&&editingQuoteIndex>i)editingQuoteIndex--;
+ saveRecords();renderQuoteManagement();updateQuoteNumber();
+ toast('Quotation deleted.');
+}
+window.deleteSavedQuote=deleteSavedQuote;
 
 function downloadSavedQuoteHTML(i){
  const q=quoteRecords[i];if(!q)return;
@@ -2973,6 +3041,8 @@ window.downloadSavedQuoteHTML=downloadSavedQuoteHTML;
 function amountINR(n){return '₹'+Number(n||0).toLocaleString('en-IN',{minimumFractionDigits:2,maximumFractionDigits:2})}
 function printQuoteDocument(q){ return printQuoteDocumentPaper(q); }
 function resetQuotationForm(){
+ if(typeof editingQuoteIndex!=='undefined')editingQuoteIndex=null;
+ const saveBtn=document.getElementById('saveQuote');if(saveBtn)saveBtn.textContent='Save Quotation';
  const moreCustomerDetails=document.querySelector('#view-quotation .quote-more');if(moreCustomerDetails)moreCustomerDetails.open=true;
  window.selectedStockQuoteVehicle=null;
  ['qCustomer','qPhone','qAddress','qCustomerGSTIN','qVehicleNos','qHypo','qVehicle','qVariant','qColour','qContactPerson','qContactMobile','qSalesMobile'].forEach(id=>{const e=document.getElementById(id);if(e)e.value=''});
