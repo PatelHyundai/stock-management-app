@@ -4651,6 +4651,9 @@ setInterval(setDashboard,30000);
 #view-stock #stockTable .stock-cell{display:block!important;max-height:none!important;-webkit-line-clamp:unset!important;overflow:visible!important;text-overflow:clip!important}
 #view-stock #stockTable .stock-cell-variant,#view-stock #stockTable .stock-cell-spec{white-space:normal!important;overflow-wrap:anywhere!important;word-break:normal!important}
 #view-stock #stockTable .stock-cell-hmi{white-space:nowrap!important}
+#view-stock #stockTable th{padding:5px 4px!important}
+#view-stock #stockTable td{padding:4px!important}
+#view-stock #stockTable thead th:first-child,#view-stock #stockTable tbody td:first-child{text-align:center!important}
 @media(max-width:1100px){#view-stock .stock-filter-grid{grid-template-columns:repeat(4,minmax(0,1fr))!important}}
 @media(max-width:760px){#view-stock .page-head{flex-wrap:wrap!important}#view-stock .stock-page-actions{width:100%!important;flex-wrap:wrap!important}#view-stock .stock-filter-grid{grid-template-columns:repeat(3,minmax(0,1fr))!important}}
 @media(max-width:420px){#view-stock .stock-filter-grid{grid-template-columns:repeat(2,minmax(0,1fr))!important}}
@@ -4703,12 +4706,16 @@ function widthFor(header,stats,mobile){
  var h=norm(header),cw=mobile?6.0:6.6,pad=12;
  var maxLen=stats.maxLen,headerWord=stats.headerWord;
  var headerNeed=Math.ceil(headerWord*(mobile?5.8:6.2))+pad;
+ var headerTwoLine=Math.ceil(Math.ceil((stats.headerLen||0)/2)*(mobile?5.6:6.0))+pad;
+ headerNeed=Math.max(headerNeed,Math.min(headerTwoLine,mobile?92:104));
  function clamp(v,lo,hi){return Math.max(lo,Math.min(hi,Math.ceil(v)))}
  function oneLine(hi){return clamp(Math.max(maxLen*cw+pad,headerNeed),44,hi)}
  function wrapped(lo,hi,lines){var need=Math.max(Math.ceil(maxLen/(lines||2))*cw+pad,stats.longestWord*cw+pad,headerNeed);return clamp(need,lo,hi)}
- if(/sr no|srno/.test(h)||h==='sr')return mobile?32:36;
+ if(/sr no|srno/.test(h)||h==='sr')return mobile?28:30;
  if(!stats.useful)return clamp(headerNeed,50,74);
- if(/variant|varient/.test(h)&&!/code/.test(h))return wrapped(mobile?96:104,mobile?126:140,2);
+ if(/variant|varient/.test(h)&&!/code/.test(h))return wrapped(mobile?112:122,mobile?142:168,2);
+ if(/interior/.test(h)&&/desc|color|colour/.test(h))return wrapped(mobile?92:100,mobile?112:128,2);
+ if(/exterior/.test(h)&&/color|colour/.test(h))return wrapped(mobile?84:92,mobile?104:118,2);
  if(/customer|allocation/.test(h))return wrapped(mobile?92:100,mobile?126:142,2);
  if(/spec/.test(h))return oneLine(mobile?92:102);
  if(/vin|chassis/.test(h))return oneLine(mobile?122:132);
@@ -4717,11 +4724,11 @@ function widthFor(header,stats,mobile){
  if(/date/.test(h))return oneLine(mobile?80:86);
  if(/contact|mobile|phone/.test(h))return oneLine(mobile?92:102);
  if(/amount|deal|due|price/.test(h))return oneLine(mobile?80:92);
- if(/stock age|sign age|ageing|age|key/.test(h))return clamp(Math.max(maxLen*cw+pad,headerNeed),40,mobile?58:64);
+ if(/stock age|sign age|ageing|age|key/.test(h))return clamp(Math.max(maxLen*cw+pad,headerNeed),38,mobile?52:58);
  if(/code|number|no$/.test(h))return oneLine(mobile?72:82);
- if(/model|vehicle|color|colour|executive|team leader|sc name|financier|finance|status|stage|location|place|branch/.test(h))return wrapped(mobile?62:68,mobile?104:118,2);
+ if(/model|vehicle|color|colour|executive|team leader|sc name|financier|finance|status|stage|location|place|branch/.test(h))return wrapped(mobile?60:66,mobile?96:110,2);
  if(h==='my'||/mfg|year/.test(h))return clamp(Math.max(maxLen*cw+pad,headerNeed),42,58);
- return wrapped(mobile?54:60,mobile?100:112,2);
+ return wrapped(mobile?52:58,mobile?92:104,2);
 }
 function apply(force){
  if(busy)return;var ui=ensureUi();if(!ui)return;
@@ -4760,7 +4767,7 @@ function apply(force){
    var useful=0,maxLen=0,longestWord=0;
    dataRows.forEach(function(r){var v=String(r[j]||'').trim();if(v&&v!=='—'&&v!=='#N/A'){useful++;maxLen=Math.max(maxLen,v.length);v.split(/\s+/).forEach(function(w){longestWord=Math.max(longestWord,w.length)})}});
    var headerWord=0;h.split(/\s+/).forEach(function(w){headerWord=Math.max(headerWord,w.length)});
-   return widthFor(h,{useful:useful,maxLen:maxLen,longestWord:longestWord,headerWord:headerWord},mobile);
+   return widthFor(h,{useful:useful,maxLen:maxLen,longestWord:longestWord,headerWord:headerWord,headerLen:h.length},mobile);
   });
   var old=table.querySelector('colgroup');if(old)old.remove();
   var cg=document.createElement('colgroup');
