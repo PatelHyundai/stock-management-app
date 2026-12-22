@@ -3514,4 +3514,179 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
 setTimeout(init,800);
 })();
 </script>
+<script id="patel-live-stock-sheet">
+(function(){
+'use strict';
+var SHEET_ID='1B0omFhMuITyskTlClZTFTebwll1A_-uaGXxFFUvE_00';
+var GID='1837238238';
+// Viewer-only read: gviz CSV export. This never writes to the Google Sheet.
+var CSV_URL='https://docs.google.com/spreadsheets/d/'+SHEET_ID+'/gviz/tq?tqx=out:csv&gid='+GID;
+var state={headers:[],rows:[],loaded:false,error:''};
+function $(id){return document.getElementById(id)}
+function esc(v){return String(v==null?'':v).replace(/[&<>"']/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]})}
+function parseCSV(text){
+  var rows=[],row=[],cur='',q=false,i,c;
+  text=String(text||'').replace(/^\uFEFF/,'');
+  for(i=0;i<text.length;i++){c=text[i];
+    if(q){if(c==='"'){if(text[i+1]==='"'){cur+='"';i++}else q=false}else cur+=c}
+    else if(c==='"')q=true;
+    else if(c===','){row.push(cur);cur=''}
+    else if(c==='\n'){row.push(cur);rows.push(row);row=[];cur=''}
+    else if(c!=='\r')cur+=c;
+  }
+  if(cur!==''||row.length){row.push(cur);rows.push(row)}
+  return rows;
+}
+function norm(v){return String(v||'').toLowerCase().replace(/[^a-z0-9]+/g,' ').trim()}
+function findHeader(rows){
+  var best=0,bestScore=-1;
+  for(var i=0;i<Math.min(rows.length,20);i++){
+    var joined=rows[i].map(norm).join(' | '),score=0;
+    ['chassis','vin','model','variant','colour','color','status','stage','customer','engine','sr no','serial'].forEach(function(k){if(joined.indexOf(k)>-1)score++});
+    score+=rows[i].filter(function(c){return String(c).trim()}).length/100;
+    if(score>bestScore){bestScore=score;best=i}
+  }
+  return best;
+}
+function colIndex(keys){
+  for(var i=0;i<state.headers.length;i++){var h=norm(state.headers[i]);
+    for(var j=0;j<keys.length;j++){if(h===keys[j]||h.indexOf(keys[j])>-1)return i}}
+  return -1;
+}
+function statusText(row){
+  var idx=[];
+  state.headers.forEach(function(h,i){if(/status|stage|remark|retail|delivery|hold|allot|transit|condition/.test(norm(h)))idx.push(i)});
+  if(!idx.length)return row.join(' ');
+  return idx.map(function(i){return row[i]||''}).join(' ');
+}
+function classify(row){
+  var t=' '+norm(statusText(row))+' ',all=' '+norm(row.join(' '))+' ';
+  var has=function(re,s){return re.test(s||t)};
+  // Sheet partitions are exclusive: Retail > Hold > Allotted > Transit > Free/Open
+  var k={retail:false,hold:false,allotted:false,transit:false,free:false,_all:all};
+  if(has(/\b(retail|delivered|delivery|billed|billing|sold)\b/))k.retail=true;
+  else if(has(/\bhold\b/))k.hold=true;
+  else if(has(/\ballot/))k.allotted=true;
+  else if(has(/\btransit\b/))k.transit=true;
+  else if(has(/\b(open|free|available)\b/)||/\bin stock\b/.test(t))k.free=true;
+  return k;
+}
+function counts(){
+  var c={main:0,free:0,allotted:0,hold:0,retail:0,transit:0,total:state.rows.length};
+  state.rows.forEach(function(r){var k=classify(r);
+    if(k.free)c.free++; if(k.allotted)c.allotted++; if(k.hold)c.hold++;
+    if(k.retail)c.retail++; if(k.transit)c.transit++;
+    if(k.free||k.allotted||k.hold)c.main++;
+  });
+  return c;
+}
+function setCounts(){
+  var c=counts();
+  document.querySelectorAll('[data-count]').forEach(function(el){
+    var k=el.getAttribute('data-count'); if(c[k]!=null)el.textContent=String(c[k]).padStart(2,'0');
+  });
+  return c;
+}
+function statusBox(html){
+  var view=$('view-stock'); if(!view)return;
+  var box=$('liveStockLinkBox');
+  if(!box){box=document.createElement('div');box.id='liveStockLinkBox';box.className='notice';box.style.margin='12px 0';
+    var head=view.querySelector('.page-head'); if(head)head.after(box); else view.prepend(box);}
+  box.innerHTML=html;
+}
+function filteredRows(){
+  var q=norm(($('stockSearch')||{}).value||'');
+  var stage=(($('stockStageFilter')||{}).value||'All');
+  var status=(($('stockStatusFilter')||{}).value||'All');
+  return state.rows.filter(function(r){
+    if(q&&norm(r.join(' ')).indexOf(q)===-1)return false;
+    var k=classify(r);
+    if(stage==='OPEN'&&!k.free)return false;
+    if(/ALLOT/.test(stage)&&!k.allotted)return false;
+    if(stage==='HOLD'&&!k.hold)return false;
+    if(status==='In Transit'&&!k.transit)return false;
+    return true;
+  });
+}
+function renderStock(){
+  var table=$('stockTable'); if(!table||!state.loaded)return;
+  var rows=filteredRows();
+  var head='<tr><th>SR.NO</th>'+state.headers.map(function(h){return '<th>'+esc(h||'—')+'</th>'}).join('')+'</tr>';
+  var body=rows.length?rows.map(function(r,i){
+    return '<tr data-stock-id="'+i+'"><td>'+(i+1)+'</td>'+state.headers.map(function(h,j){return '<td>'+esc(r[j]||'—')+'</td>'}).join('')+'</tr>';
+  }).join(''):'<tr><td colspan="'+(state.headers.length+1)+'" class="empty">No matching stock records.</td></tr>';
+  table.innerHTML='<thead>'+head+'</thead><tbody>'+body+'</tbody>';
+  var title=document.querySelector('#view-stock .card-title');
+  if(title)title.textContent=rows.length+' records · Live from Stock Master (viewer only)';
+}
+function pick(row,keys){
+  var i=colIndex(keys); return i>-1?(row[i]||'—'):'—';
+}
+function renderRetail(){
+  var tb=$('retailRows'); if(!tb||!state.loaded)return;
+  var rows=state.rows.filter(function(r){return classify(r).retail});
+  tb.innerHTML=rows.length?rows.map(function(r){
+    return '<tr><td>'+esc(pick(r,['retail date','delivery date','exit date','billing date','date']))+'</td><td>'+esc(pick(r,['chassis','vin']))+'</td><td>'+esc(pick(r,['model','vehicle']))+'</td><td>'+esc(pick(r,['variant','varient']))+'</td><td>'+esc(pick(r,['department','location','place','branch']))+'</td><td>Retail</td><td>'+esc(pick(r,['customer']))+'</td><td>'+esc(pick(r,['sc name','sales executive','executive','salesman','consultant']))+'</td><td>'+esc(pick(r,['remark','status','stage']))+'</td><td>—</td></tr>';
+  }).join(''):'<tr><td colspan="10" class="empty">No retail records in live Stock Master yet.</td></tr>';
+  var st=$('retailReportStatus');
+  if(st)st.textContent=rows.length+' retail records (auto from live Stock Master)';
+  var desc=$('retailRegisterDescription');
+  if(desc)desc.textContent=rows.length+' retail records · automatic from Stock Register';
+  document.querySelectorAll('[data-retail-kpi]').forEach(function(el){
+    if(['retail','total'].indexOf(el.getAttribute('data-retail-kpi'))>-1)el.textContent=String(rows.length).padStart(2,'0');
+  });
+}
+function renderAll(){
+  var c=setCounts(); renderStock(); renderRetail();
+  statusBox('<b>Live Stock Register:</b> Stock Master સાથે connect છે · '+c.total+' records · Main '+c.main+' · Free '+c.free+' · Allotted '+c.allotted+' · Hold '+c.hold+' · Retail '+c.retail+' · Transit '+c.transit+'. Excelમાં આપણે ખાલી <b>viewer</b> છીએ — Excelમાં કોઈ change થતો નથી, ખાલી data લઈને અહીં બતાવાય છે.');
+}
+function load(){
+  statusBox('<b>Live Stock Register:</b> Stock Masterમાંથી data લવાય છે… (viewer only, Excelમાં કોઈ change નહીં)');
+  return fetch(CSV_URL+'&_='+Date.now(),{credentials:'omit',cache:'no-store'})
+    .then(function(res){if(!res.ok)throw new Error('HTTP '+res.status);return res.text()})
+    .then(function(text){
+      if(/<html|sign in|accounts\.google/i.test(text.slice(0,500)))throw new Error('Sheet is not shared for viewer reading');
+      var rows=parseCSV(text).filter(function(r){return r.some(function(c){return String(c).trim()})});
+      if(!rows.length)throw new Error('No data in Stock Master');
+      var hi=findHeader(rows);
+      state.headers=rows[hi].map(function(h,i){return String(h||'').trim()||('Column '+(i+1))});
+      // Trim fully-empty trailing columns
+      var last=state.headers.length-1;
+      while(last>0&&rows.every(function(r){return !String(r[last]||'').trim()}))last--;
+      state.headers=state.headers.slice(0,last+1);
+      state.rows=rows.slice(hi+1).filter(function(r){return r.some(function(c){return String(c).trim()})});
+      state.loaded=true; state.error='';
+      renderAll();
+      return counts();
+    })
+    .catch(function(err){
+      state.loaded=false; state.error=err.message;
+      statusBox('<b>Live Stock Register:</b> હાલ Sheet વાંચી શકાતી નથી ('+esc(err.message)+'). Google Sheetમાં Share → General access → <b>Anyone with the link · Viewer</b> કરો એટલે data automatic આવશે. આપણે ખાલી viewer છીએ — Excelમાં કોઈ change થશે નહીં.');
+      throw err;
+    });
+}
+window.PatelLiveStock={load:load,counts:counts,state:state,csvUrl:CSV_URL,_parseCSV:parseCSV,_classify:classify};
+function init(){
+  ['stockSearch','stockStageFilter','stockStatusFilter'].forEach(function(id){
+    var el=$(id); if(el&&!el.dataset.liveStockBound){el.dataset.liveStockBound='1';
+      el.addEventListener('input',renderStock); el.addEventListener('change',renderStock);}
+  });
+  document.querySelectorAll('[data-dashboard-card]').forEach(function(card){
+    if(!card.dataset.liveStockBound){card.dataset.liveStockBound='1';
+      card.addEventListener('click',function(){setTimeout(renderStock,50)});}
+  });
+  var refresh=document.querySelector('#view-stock .stock-refresh-button');
+  if(refresh&&!refresh.dataset.liveStockBound){refresh.dataset.liveStockBound='1';
+    refresh.removeAttribute('onclick');
+    refresh.addEventListener('click',function(){load().catch(function(){})});}
+  var rr=$('retailRefresh');
+  if(rr&&!rr.dataset.liveStockBound){rr.dataset.liveStockBound='1';
+    rr.addEventListener('click',function(){load().catch(function(){})});}
+  load().catch(function(){});
+  setInterval(function(){load().catch(function(){})},120000);
+}
+if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',init);else init();
+})();
+</script>
+
 </body></html>
