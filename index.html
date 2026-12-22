@@ -3618,7 +3618,7 @@ function renderAudit(){const d=read();const rows=(d.audit||[]).filter(auditAllow
  const canDelete=isSuperAdminUser();
  tb.innerHTML=rows.length?rows.map((a,i)=>`<tr><td>${esc(new Date(a.at).toLocaleString('en-IN'))}</td><td>${esc(a.user)}</td><td>—</td><td>${esc(a.module)}</td><td>${esc(a.action)}</td><td>${esc(a.ref)}</td><td>${esc(a.status)}</td><td>Saved</td><td>${canDelete?`<button class="btn small danger" type="button" data-audit-delete="${i}">Delete</button>`:'—'}</td></tr>`).join(''):'<tr><td colspan="9" class="empty">No activity records yet. Rakesh Anjara activity is not saved in audit.</td></tr>';
  const desc=view.querySelector('.card-desc');if(desc)desc.textContent=rows.length+' activity records';
- const clearBtn=$('auditClearAll');if(clearBtn)clearBtn.hidden=!(canDelete&&rows.length);const periodBox=$('auditPeriodDelete');if(periodBox){periodBox.hidden=!(canDelete&&rows.length);periodBox.style.display=(canDelete&&rows.length)?'inline-flex':'none'}}
+ const clearBtn=$('auditClearAll');if(clearBtn)clearBtn.hidden=!(canDelete&&rows.length);const periodBox=$('auditPeriodDelete');if(periodBox){periodBox.hidden=!canDelete;periodBox.style.display=canDelete?'inline-flex':'none'}}
 function deleteAuditRecord(index){if(!isSuperAdminUser()){if(window.toast)toast('Only Super Admin can delete audit history');return}
  const d=read();const rows=(d.audit||[]).filter(auditAllowed);const target=rows[Number(index)];if(!target)return;
  if(!confirm('Delete this audit record?\n'+target.module+' · '+target.action+' · '+(target.ref||target.user)))return;
