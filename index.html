@@ -3510,7 +3510,7 @@ function openEmployeeDialog(emp,focusAccess){
  <label>Email<input required type="email" name="email" class="field" autocomplete="off" value="${esc(emp.email)}" ${isSuperEmp(emp)?'readonly':''} style="width:100%;margin-top:5px"></label>
  <label>Mobile Number<input type="tel" inputmode="numeric" autocomplete="tel" maxlength="16" name="phone" class="field" placeholder="10-digit mobile number" value="${esc(emp.mobile||'')}" style="width:100%;margin-top:5px"></label>
  <label>City<select required name="city" class="field" style="width:100%;margin-top:5px"><option value="">Select City</option>${['Bhavnagar','Botad','Mahuva'].map(c=>`<option ${emp.city===c?'selected':''}>${c}</option>`).join('')}</select></label>
- ${editing?'':`<label>Password<input required type="password" name="password" class="field" minlength="6" autocomplete="new-password" style="width:100%;margin-top:5px"></label>`}
+ ${editing?'':`<label>Password<input required type="password" name="password" class="field" minlength="8" placeholder="Ochhama ochha 8 character" autocomplete="new-password" style="width:100%;margin-top:5px"></label>`}
  <label>Designation / Role<select required name="designation" class="field" style="width:100%;margin-top:5px"><option value="">Select role</option>${EMP_ROLES.map(x=>`<option ${emp.designation===x?'selected':''}>${x}</option>`).join('')}</select></label>
  <label>Status<select name="status" class="field" style="width:100%;margin-top:5px"><option ${emp.status==='Active'?'selected':''}>Active</option><option ${emp.status==='Inactive'?'selected':''}>Inactive</option></select></label></div>
  <section id="svEmpAccessBox" style="border:1px solid #e1e6ed;border-radius:10px;padding:12px;margin:12px 0"><div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap"><h3 style="margin:0;font-size:14px">Function Permission</h3><span><button type="button" class="btn small" id="svEmpAllAccess">Select All</button> <button type="button" class="btn small" id="svEmpNoAccess">Clear</button></span></div>
@@ -3530,7 +3530,7 @@ function openEmployeeDialog(emp,focusAccess){
   const next={id:emp.id||('emp-'+Date.now()),name:String(fd.get('full_name')).trim(),email:String(fd.get('email')).trim().toLowerCase(),mobile:String(fd.get('phone')||'').replace(/\D/g,'').slice(-10),designation:fd.get('designation'),city:fd.get('city'),status:fd.get('status')||'Active',access:fd.getAll('module_access')};
   if(next.designation==='Super Admin')next.access=['All'];
   const err=wrap.querySelector('#svEmployeeError');
-  if(!editing&&String(fd.get('password')||'').length<6){err.textContent='Password must be at least 6 characters.';return}
+  if(!editing&&String(fd.get('password')||'').length<8){err.textContent='Password ochhama ochho 8 character no hovo joie.';return}
   if(next.mobile&&next.mobile.length!==10){err.textContent='Enter valid 10-digit mobile number.';return}
   const list=employees();
   if(list.some(x=>String(x.id)!==String(next.id)&&String(x.email).toLowerCase()===next.email)){err.textContent='Employee already exists with this email.';return}
@@ -3550,8 +3550,8 @@ function openResetPassword(emp){
  wrap.innerHTML=`<form id="svResetForm" style="width:min(520px,100%);max-height:94vh;overflow:auto;background:#fff;padding:18px;border-radius:14px;color:#253140">
  <div style="font-size:20px;font-weight:850;margin-bottom:4px">Reset Password</div>
  <div style="font-size:13px;color:#64748b;margin-bottom:14px"><b>${esc(emp.name)}</b> · ${esc(emp.email)}</div>
- <label>New Password<input required type="password" id="svResetNew" class="field" minlength="6" autocomplete="new-password" style="width:100%;margin:5px 0 12px"></label>
- <label>Confirm Password<input required type="password" id="svResetConfirm" class="field" minlength="6" autocomplete="new-password" style="width:100%;margin:5px 0 12px"></label>
+ <label>New Password<input required type="password" id="svResetNew" class="field" minlength="8" placeholder="Ochhama ochha 8 character" autocomplete="new-password" style="width:100%;margin:5px 0 12px"></label>
+ <label>Confirm Password<input required type="password" id="svResetConfirm" class="field" minlength="8" placeholder="Fari e j password lakho" autocomplete="new-password" style="width:100%;margin:5px 0 12px"></label>
  <div id="svResetError" style="color:#c51c2a;margin:8px 0;font-size:12px"></div>
  <div style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap"><button type="button" class="btn" id="svResetEmail">Send Reset Email</button><span style="display:flex;gap:8px"><button type="button" class="btn" id="svResetCancel">Cancel</button><button class="btn primary" type="submit">Set New Password</button></span></div></form>`;
  document.body.appendChild(wrap);
@@ -3566,12 +3566,12 @@ function openResetPassword(emp){
   wrap.remove();audit('Employee Management','RESET EMAIL',emp.email);if(window.toast)toast('Reset email sent: '+emp.email);};
  wrap.querySelector('#svResetForm').onsubmit=async e=>{e.preventDefault();
   const np=wrap.querySelector('#svResetNew').value,cp=wrap.querySelector('#svResetConfirm').value;
-  if(np.length<6){err.textContent='Password must be at least 6 characters.';return}
+  if(np.length<8){err.textContent='Password ochhama ochho 8 character no hovo joie.';return}
   if(np!==cp){err.textContent='New password and confirm password do not match.';return}
   if(isSelf){const {error}=await window.PatelSupabase.auth.updateUser({password:np});
    if(error){err.textContent=error.message;return}}
   else{const backend=await empBackend('reset-password',emp,np);
-   if(!backend.ok){err.textContent='Password set thai shakyo nathi: '+backend.error+'. Backend deploy thaya pachhi try karo, athava Send Reset Email vapro.';return}}
+   if(!backend.ok){err.textContent='Password set thai shakyo nathi: '+backend.error+'. 8 character thi moto password rakhi fari try karo.';return}}
   const list=employees();const i=list.findIndex(x=>String(x.id)===String(emp.id));if(i>=0){list[i].passwordResetAt=new Date().toISOString();saveEmployees(list)}
   wrap.remove();renderEmployees();audit('Employee Management','RESET PASSWORD',emp.email);
   if(window.toast)toast('Password reset done: '+emp.name);};
