@@ -2187,9 +2187,9 @@ body{background:#F5F8FC!important;color:#1D2733!important}
  <div class="table-wrap"><table id="stockTable"><thead><tr><th>HOLD / ACTIONS</th><th>SR.NO</th><th>MODEL</th><th>VARIENTS</th><th>SEATING</th><th>COLOR</th><th>MFG YEAR</th><th>OEM INVOICE DATE</th><th>CHASSIS NUMBER</th><th>ENGINE NUMBER</th><th>STATUS</th><th>PLACE</th><th>AGEING</th><th>STAGE</th><th>SC NAME</th><th>CUSTOMER NAME</th><th>ALLOTED DATE</th><th>ALLOTED AGEING</th></tr></thead><tbody><tr><td colspan="19" class="empty">No stock records yet. Import the STOCK worksheet to begin.</td></tr></tbody></table></div></div>
 </section>
 <section class="view" id="view-employees">
- <div class="page-head"><div><div class="breadcrumb">← Dashboard</div><div class="eyebrow">PATEL HYUNDAI</div><h1>Employee Management</h1><div class="subtitle">Live operational workspace</div></div><button class="btn" onclick="window.PatelBackend?.refreshEmployees?.()">⟳ &nbsp;Refresh</button></div>
+ <div class="page-head"><div><div class="breadcrumb">← Dashboard</div><div class="eyebrow">PATEL HYUNDAI</div><h1>Employee Management</h1><div class="subtitle">Live operational workspace</div></div><button class="btn" onclick="window.PatelEmployees?.render?.()">⟳ &nbsp;Refresh</button></div>
  <div class="stat-grid"><div class="stat"><div class="stat-label">Total Employees</div><div class="stat-value">0</div></div><div class="stat"><div class="stat-label">Active</div><div class="stat-value">0</div></div><div class="stat"><div class="stat-label">Inactive</div><div class="stat-value">0</div></div><div style="margin-left:auto;align-self:center"><button class="btn primary" type="button" id="svNewEmployee">＋ Create User</button></div></div>
- <div class="card"><div class="card-head" style="gap:10px;flex-wrap:wrap"><div><div class="card-title">Employee Directory</div><div class="card-desc">Manage employee accounts, roles and department access</div></div><div style="display:flex;align-items:center;justify-content:flex-end;gap:7px;flex-wrap:wrap;margin-left:auto"><select id="svEmployeeDesignationFilter" class="field" aria-label="Filter by designation" onchange="window.PatelBackend?.refreshEmployees?.()" style="width:auto;min-width:142px;padding:7px 9px;font-size:12px"><option value="">All Designations</option><option>Super Admin</option><option>Admin</option><option>General Manager</option><option>Manager</option><option>Accountant</option><option>HR</option><option>DMS</option><option>Executive</option><option value="Reception">Receptionist</option><option>Driver</option></select><select id="svEmployeeCityFilter" class="field" aria-label="Filter by city" onchange="window.PatelBackend?.refreshEmployees?.()" style="width:auto;min-width:118px;padding:7px 9px;font-size:12px"><option value="">All Cities</option><option>Bhavnagar</option><option>Botad</option><option>Mahuva</option></select><input id="svEmployeeSearch" class="field" type="search" aria-label="Search employee by name or mobile number" placeholder="Search name / mobile number..." oninput="window.PatelBackend?.filterEmployees?.()" style="width:220px;min-width:190px;padding:7px 10px;font-size:12px"><span class="pill">0 users</span></div></div><div class="table-wrap"><table><thead><tr><th>Employee</th><th>Contact (Email)</th><th>Mobile Number</th><th>Designation</th><th>City</th><th>Department Access</th><th>Status</th><th>Permissions</th></tr></thead><tbody><tr><td colspan="8" class="empty">No employee records yet.</td></tr></tbody></table></div></div>
+ <div class="card"><div class="card-head" style="gap:10px;flex-wrap:wrap"><div><div class="card-title">Employee Directory</div><div class="card-desc">Manage employee accounts, roles and department access</div></div><div style="display:flex;align-items:center;justify-content:flex-end;gap:7px;flex-wrap:wrap;margin-left:auto"><select id="svEmployeeDesignationFilter" class="field" aria-label="Filter by designation" onchange="window.PatelEmployees?.render?.()" style="width:auto;min-width:142px;padding:7px 9px;font-size:12px"><option value="">All Designations</option><option>Super Admin</option><option>Admin</option><option>General Manager</option><option>Manager</option><option>Accountant</option><option>HR</option><option>DMS</option><option>Executive</option><option value="Reception">Receptionist</option><option>Driver</option></select><select id="svEmployeeCityFilter" class="field" aria-label="Filter by city" onchange="window.PatelEmployees?.render?.()" style="width:auto;min-width:118px;padding:7px 9px;font-size:12px"><option value="">All Cities</option><option>Bhavnagar</option><option>Botad</option><option>Mahuva</option></select><input id="svEmployeeSearch" class="field" type="search" aria-label="Search employee by name or mobile number" placeholder="Search name / mobile number..." oninput="window.PatelEmployees?.render?.()" style="width:220px;min-width:190px;padding:7px 10px;font-size:12px"><span class="pill">0 users</span></div></div><div class="table-wrap"><table><thead><tr><th>Employee</th><th>Contact (Email)</th><th>Mobile Number</th><th>Designation</th><th>City</th><th>Department Access</th><th>Status</th><th>Actions</th></tr></thead><tbody><tr><td colspan="8" class="empty">No employee records yet.</td></tr></tbody></table></div></div>
 
 </section>
 <section class="view" id="view-audit">
@@ -3302,23 +3302,46 @@ quoteDiscounts.addEventListener('change',calc);
   if(!window.supabase){msg.textContent='Login service did not load. Check internet and reload.';return;}
   const client=window.supabase.createClient(SUPABASE_URL,SUPABASE_PUBLISHABLE_KEY);
   window.PatelSupabase=client;
+  function localEmployee(email){
+    try{const d=JSON.parse(localStorage.getItem('patel_hyundai_clean_workspace_v1')||'{}');
+      return (d.employees||[]).find(e=>String(e.email||'').toLowerCase()===email)||null;}catch(e){return null}
+  }
   function unlock(user){
+    const email=String(user.email||'').toLowerCase();
+    const meta=user.user_metadata||{};
+    const rec=localEmployee(email)||{};
+    const isSuper=email===ALLOWED_EMAIL||rec.designation==='Super Admin'||meta.designation==='Super Admin';
+    const access=isSuper?['All']:(Array.isArray(meta.access)&&meta.access.length?meta.access:(Array.isArray(rec.access)&&rec.access.length?rec.access:['Dashboard','Stock Register','Price List']));
+    const profile={user_id:user.id,email:user.email,
+      name:meta.name||meta.full_name||rec.name||(isSuper?'Rakesh Anjara':email.split('@')[0]),
+      phone:meta.phone||meta.mobile||rec.mobile||'',
+      city:meta.city||rec.city||'Bhavnagar',
+      role:isSuper?'Super Admin':(meta.designation||rec.designation||'Executive'),
+      designation:isSuper?'Super Admin':(meta.designation||rec.designation||'Executive'),
+      access:access,status:meta.status||rec.status||'Active'};
+    const moduleMap={dashboard:'Dashboard',stock:'Stock Register','stock-register':'Stock Register',hold:'Hold Register',quotation:'Quotation',quotation_management:'Quotation Management','quotation-management':'Quotation Management',order_book:'Order Book','order-book':'Order Book',order_book_management:'Order Book Management','order-book-management':'Order Book Management',price_list:'Price List','price-list':'Price List',employees:'Employee Management','employee-management':'Employee Management',audit:'Audit History',reports:'Retail Register','retail-register':'Retail Register',upload:'Excel Upload','excel-upload':'Excel Upload',backup:'Backup & Restore','backup-restore':'Backup & Restore',password:'Change Password'};
     window.PatelBackend={
-      user:user,
-      profile:{user_id:user.id,email:user.email,phone:'',city:'Bhavnagar',role:'Super Admin'},
+      user:user,profile:profile,isSuperAdmin:isSuper,
       allowedDepartments:()=>[ 'personal','ev' ],
       canAccessDepartment:d=>['personal','ev'].includes(String(d||'').toLowerCase()),
-      has:()=>true
+      has:(m)=>{if(isSuper||access.includes('All'))return true;const name=moduleMap[String(m||'').toLowerCase()]||m;return access.includes(name)},
+      refreshEmployees:()=>window.PatelEmployees?.render?.(),
+      filterEmployees:()=>window.PatelEmployees?.render?.()
     };
+    const un=document.querySelector('.user-name'),ur=document.querySelector('.user-role');
+    if(un)un.textContent=String(profile.name).toUpperCase();
+    if(ur)ur.textContent=String(profile.role).toUpperCase();
     gate.hidden=true;document.body.classList.remove('auth-locked');
     window.dispatchEvent(new Event('patel:ready'));
   }
   async function check(session){
     const user=session&&session.user;
     if(!user)return false;
-    if(String(user.email||'').toLowerCase()!==ALLOWED_EMAIL){
+    const _meta=user.user_metadata||{};
+    const _rec=localEmployee(String(user.email||'').toLowerCase())||{};
+    if((_meta.status||_rec.status)==='Inactive'){
       await client.auth.signOut();
-      msg.textContent='This account is not authorised for Patel Hyundai.';
+      msg.textContent='This employee account is inactive. Please contact Super Admin.';
       return false;
     }
     if(setPasswordMode && !check.done){
@@ -3332,7 +3355,6 @@ quoteDiscounts.addEventListener('change',calc);
     e.preventDefault();msg.textContent='';btn.disabled=true;
     try{
       const email=emailEl.value.trim().toLowerCase();
-      if(email!==ALLOWED_EMAIL)throw new Error('This account is not authorised for Patel Hyundai.');
       if(setPasswordMode){
         const {data,error}=await client.auth.getSession();
         if(error||!data.session)throw new Error('Invitation link expired. Please request a new invitation.');
@@ -3449,45 +3471,127 @@ const write=d=>localStorage.setItem(KEY,JSON.stringify(d));
 function currentUser(){const t=document.querySelector('.user-name')?.textContent||'';return t.trim()||'Rakesh Anjara'}
 function audit(module,action,ref){const u=currentUser();if(/rakesh\s*anjara/i.test(u))return;const d=read();d.audit=d.audit||[];d.audit.unshift({at:new Date().toISOString(),user:u,module,action,ref:ref||'',status:'Saved'});write(d);renderAudit()}
 window.patelAudit=audit;
-// 2 Employees local create/list
-function employees(){const d=read();if(!d.employees){d.employees=[{name:'Rakesh Anjara',email:'anjararakesh98@gmail.com',mobile:'9712424041',designation:'Super Admin',city:'Bhavnagar',status:'Active'}];write(d)}return d.employees}
-function renderEmployees(){const view=$('view-employees');if(!view)return;const tb=view.querySelector('tbody');if(!tb)return;const q=($('svEmployeeSearch')?.value||'').toLowerCase();const rows=employees().filter(e=>!q||JSON.stringify(e).toLowerCase().includes(q));
- tb.innerHTML=rows.length?rows.map(e=>`<tr><td><b>${esc(e.name)}</b></td><td>${esc(e.email)}</td><td>${esc(e.mobile)}</td><td>${esc(e.designation)}</td><td>${esc(e.city)}</td><td>${esc((e.access||['All']).join(', '))}</td><td><span class="pill green">${esc(e.status)}</span></td><td>—</td></tr>`).join(''):'<tr><td colspan="8" class="empty">No employees found.</td></tr>';
- const vals=view.querySelectorAll('.stat-value');if(vals[0])vals[0].textContent=employees().length;if(vals[1])vals[1].textContent=employees().filter(e=>e.status==='Active').length;if(vals[2])vals[2].textContent=employees().filter(e=>e.status!=='Active').length;
- const pill=view.querySelector('.pill');if(pill)pill.textContent=employees().length+' users';}
-function createEmployee(){
+// 2 Employees: create / edit by name / permission / reset password / status / delete
+const EMP_MODULES=['Dashboard','Stock Register','Hold Register','Quotation','Quotation Management','Order Book','Order Book Management','Price List','Employee Management','Audit History','Retail Register','Excel Upload','Backup & Restore','Change Password'];
+const EMP_ROLES=['Super Admin','Admin','General Manager','Manager','Accountant','HR','DMS','Executive','Reception','Driver'];
+function employees(){const d=read();if(!Array.isArray(d.employees)||!d.employees.length){d.employees=[{id:'rakesh-anjara',name:'Rakesh Anjara',email:'anjararakesh98@gmail.com',mobile:'9712424041',designation:'Super Admin',city:'Bhavnagar',access:['All'],status:'Active'}];write(d)}
+ let changed=false;d.employees.forEach((e,i)=>{if(!e.id){e.id='emp-'+Date.now()+'-'+i;changed=true}if(!Array.isArray(e.access))e.access=e.designation==='Super Admin'?['All']:[];if(!e.status)e.status='Active'});
+ if(changed)write(d);return d.employees}
+function saveEmployees(list){const d=read();d.employees=list;write(d)}
+function empById(id){return employees().find(e=>String(e.id)===String(id))}
+function isSuperEmp(e){return e.designation==='Super Admin'||String(e.email).toLowerCase()==='anjararakesh98@gmail.com'}
+async function empBackend(action,emp,password){
+ const client=window.PatelSupabase;if(!client?.functions?.invoke)return{ok:false,error:'Login backend not ready'};
+ try{const {data,error}=await client.functions.invoke('employee-admin',{body:{action,employee:emp,password:password||undefined}});
+  if(error)throw error;if(data&&data.ok===false)throw new Error(data.error||'Backend error');return{ok:true,data};
+ }catch(e){return{ok:false,error:e.message||String(e)}}}
+function renderEmployees(){const view=$('view-employees');if(!view)return;const tb=view.querySelector('tbody');if(!tb)return;
+ const q=($('svEmployeeSearch')?.value||'').trim().toLowerCase();
+ const des=$('svEmployeeDesignationFilter')?.value||'',city=$('svEmployeeCityFilter')?.value||'';
+ const all=employees();
+ const rows=all.filter(e=>(!q||[e.name,e.email,e.mobile,e.designation,e.city].join(' ').toLowerCase().includes(q))&&(!des||e.designation===des)&&(!city||e.city===city));
+ tb.innerHTML=rows.length?rows.map(e=>{const acc=e.access&&e.access.length?e.access:['—'];
+  return `<tr><td><button type="button" data-emp-edit="${esc(e.id)}" title="Edit ${esc(e.name)}" style="background:none;border:0;padding:0;font:inherit;font-weight:800;color:#0756c8;cursor:pointer;text-align:left">${esc(e.name)}</button></td><td>${esc(e.email)}</td><td>${esc(e.mobile||'—')}</td><td>${esc(e.designation)}</td><td>${esc(e.city)}</td><td title="${esc(acc.join(', '))}">${acc.includes('All')?'All Functions':esc(acc.length+' function(s): '+acc.join(', '))}</td><td><span class="pill ${e.status==='Active'?'green':''}">${esc(e.status)}</span></td><td><div style="display:flex;gap:6px;flex-wrap:wrap;min-width:230px"><button type="button" class="btn small" data-emp-edit="${esc(e.id)}">✎ Edit</button><button type="button" class="btn small" data-emp-permission="${esc(e.id)}">Permission</button><button type="button" class="btn small" data-emp-reset="${esc(e.id)}">Reset Password</button><button type="button" class="btn small" data-emp-toggle="${esc(e.id)}">${e.status==='Active'?'Deactivate':'Activate'}</button>${isSuperEmp(e)?'':`<button type="button" class="btn small danger" data-emp-delete="${esc(e.id)}">Delete</button>`}</div></td></tr>`}).join('')
+ :'<tr><td colspan="8" class="empty">No employees found.</td></tr>';
+ const vals=view.querySelectorAll('.stat-value');if(vals[0])vals[0].textContent=all.length;if(vals[1])vals[1].textContent=all.filter(e=>e.status==='Active').length;if(vals[2])vals[2].textContent=all.filter(e=>e.status!=='Active').length;
+ const pill=view.querySelector('.card-head .pill');if(pill)pill.textContent=rows.length+' / '+all.length+' users';}
+function openEmployeeDialog(emp,focusAccess){
  document.getElementById('svEmployeeDialog')?.remove();
+ const editing=!!emp;emp=emp||{name:'',email:'',mobile:'',city:'',designation:'',status:'Active',access:[]};
  const wrap=document.createElement('div');wrap.id='svEmployeeDialog';wrap.style.cssText='position:fixed;inset:0;z-index:99990;background:#15202dcc;display:grid;place-items:center;padding:12px';
- const roles=['Admin','General Manager','Manager','Accountant','HR','DMS','Executive','Reception','Driver'];
- const modules=['Dashboard','Stock Register','Hold Register','Quotation','Quotation Management','Order Book','Order Book Management','Price List','Employee Management','Audit History','Retail Register','Excel Upload','Backup & Restore'];
- wrap.innerHTML=`<form id="svEmployeeForm" style="width:min(760px,100%);max-height:94vh;overflow:auto;background:#fff;padding:18px;border-radius:14px;color:#253140">
- <div style="font-size:20px;font-weight:850;margin-bottom:14px">Create Employee Login</div>
+ const acc=emp.access||[];
+ wrap.innerHTML=`<form id="svEmployeeForm" style="width:min(780px,100%);max-height:94vh;overflow:auto;background:#fff;padding:18px;border-radius:14px;color:#253140">
+ <div style="font-size:20px;font-weight:850;margin-bottom:4px">${editing?'Edit Employee — '+esc(emp.name):'Create Employee Login'}</div>
+ <div style="font-size:12px;color:#64748b;margin-bottom:14px">Name, email, mobile, city, designation, status ane function permission badhu ahiya thi change thashe.</div>
  <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px">
- <label>Full Name<input required name="full_name" class="field" autocomplete="off" style="width:100%;margin-top:5px"></label>
- <label>Email<input required type="email" name="email" class="field" autocomplete="off" style="width:100%;margin-top:5px"></label>
- <label>Mobile Number<input type="tel" inputmode="numeric" autocomplete="tel" maxlength="16" name="phone" class="field" placeholder="10-digit mobile number" style="width:100%;margin-top:5px"></label>
- <label>City<select required name="city" class="field" style="width:100%;margin-top:5px"><option value="">Select City</option><option>Bhavnagar</option><option>Botad</option><option>Mahuva</option></select></label>
- <label>Password<input required type="password" name="password" class="field" minlength="6" autocomplete="new-password" style="width:100%;margin-top:5px"></label>
- <label>Designation / Role<select required name="designation" class="field" style="width:100%;margin-top:5px"><option value="">Select role</option>${roles.map(x=>`<option>${x}</option>`).join('')}</select></label></div>
- <section style="border:1px solid #e1e6ed;border-radius:10px;padding:12px;margin:12px 0"><h3 style="margin:0 0 10px;font-size:14px">Function Access</h3>
- <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:8px">${modules.map(m=>`<label style="display:flex;align-items:center;gap:8px;padding:9px;border:1px solid #edf0f3;border-radius:8px"><input type="checkbox" name="module_access" value="${m}"><span>${m}</span></label>`).join('')}</div></section>
+ <label>Full Name<input required name="full_name" class="field" autocomplete="off" value="${esc(emp.name)}" style="width:100%;margin-top:5px"></label>
+ <label>Email<input required type="email" name="email" class="field" autocomplete="off" value="${esc(emp.email)}" ${isSuperEmp(emp)?'readonly':''} style="width:100%;margin-top:5px"></label>
+ <label>Mobile Number<input type="tel" inputmode="numeric" autocomplete="tel" maxlength="16" name="phone" class="field" placeholder="10-digit mobile number" value="${esc(emp.mobile||'')}" style="width:100%;margin-top:5px"></label>
+ <label>City<select required name="city" class="field" style="width:100%;margin-top:5px"><option value="">Select City</option>${['Bhavnagar','Botad','Mahuva'].map(c=>`<option ${emp.city===c?'selected':''}>${c}</option>`).join('')}</select></label>
+ ${editing?'':`<label>Password<input required type="password" name="password" class="field" minlength="6" autocomplete="new-password" style="width:100%;margin-top:5px"></label>`}
+ <label>Designation / Role<select required name="designation" class="field" style="width:100%;margin-top:5px"><option value="">Select role</option>${EMP_ROLES.map(x=>`<option ${emp.designation===x?'selected':''}>${x}</option>`).join('')}</select></label>
+ <label>Status<select name="status" class="field" style="width:100%;margin-top:5px"><option ${emp.status==='Active'?'selected':''}>Active</option><option ${emp.status==='Inactive'?'selected':''}>Inactive</option></select></label></div>
+ <section id="svEmpAccessBox" style="border:1px solid #e1e6ed;border-radius:10px;padding:12px;margin:12px 0"><div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap"><h3 style="margin:0;font-size:14px">Function Permission</h3><span><button type="button" class="btn small" id="svEmpAllAccess">Select All</button> <button type="button" class="btn small" id="svEmpNoAccess">Clear</button></span></div>
+ <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:8px;margin-top:10px">${EMP_MODULES.map(m=>`<label style="display:flex;align-items:center;gap:8px;padding:9px;border:1px solid #edf0f3;border-radius:8px"><input type="checkbox" name="module_access" value="${m}" ${acc.includes('All')||acc.includes(m)?'checked':''}><span>${m}</span></label>`).join('')}</div></section>
  <div id="svEmployeeError" style="color:#c51c2a;margin:8px 0;font-size:12px"></div>
- <div style="display:flex;justify-content:flex-end;gap:8px"><button type="button" id="svEmployeeCancel" class="btn">Cancel</button><button class="btn primary" type="submit">Create User</button></div></form>`;
+ <div style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap">${editing?`<button type="button" class="btn" id="svEmpResetFromEdit">Reset Password</button>`:'<span></span>'}<span style="display:flex;gap:8px"><button type="button" id="svEmployeeCancel" class="btn">Cancel</button><button class="btn primary" type="submit">${editing?'Save Changes':'Create User'}</button></span></div></form>`;
  document.body.appendChild(wrap);
+ const boxes=()=>[...wrap.querySelectorAll('[name=module_access]')];
+ wrap.querySelector('#svEmpAllAccess').onclick=()=>boxes().forEach(b=>b.checked=true);
+ wrap.querySelector('#svEmpNoAccess').onclick=()=>boxes().forEach(b=>b.checked=false);
  wrap.querySelector('#svEmployeeCancel').onclick=()=>wrap.remove();
+ const rb=wrap.querySelector('#svEmpResetFromEdit');if(rb)rb.onclick=()=>{wrap.remove();openResetPassword(empById(emp.id)||emp)};
  wrap.addEventListener('click',e=>{if(e.target===wrap)wrap.remove()});
- wrap.querySelector('#svEmployeeForm').onsubmit=e=>{e.preventDefault();const fd=new FormData(e.target);
-  const emp={name:String(fd.get('full_name')).trim(),email:String(fd.get('email')).trim(),mobile:String(fd.get('phone')||'').replace(/\D/g,'').slice(-10),designation:fd.get('designation'),city:fd.get('city'),access:fd.getAll('module_access'),status:'Active'};
+ if(focusAccess)setTimeout(()=>wrap.querySelector('#svEmpAccessBox')?.scrollIntoView({behavior:'smooth',block:'center'}),60);
+ wrap.querySelector('#svEmployeeForm').onsubmit=async e=>{e.preventDefault();const fd=new FormData(e.target);
+  const next={id:emp.id||('emp-'+Date.now()),name:String(fd.get('full_name')).trim(),email:String(fd.get('email')).trim().toLowerCase(),mobile:String(fd.get('phone')||'').replace(/\D/g,'').slice(-10),designation:fd.get('designation'),city:fd.get('city'),status:fd.get('status')||'Active',access:fd.getAll('module_access')};
+  if(next.designation==='Super Admin')next.access=['All'];
   const err=wrap.querySelector('#svEmployeeError');
-  if(String(fd.get('password')).length<6){err.textContent='Password must be at least 6 characters.';return}
-  if(emp.mobile&&emp.mobile.length!==10){err.textContent='Enter valid 10-digit mobile number.';return}
-  const d=read();d.employees=employees();
-  if(d.employees.some(x=>x.email.toLowerCase()===emp.email.toLowerCase())){err.textContent='Employee already exists with this email.';return}
-  d.employees.push(emp);write(d);wrap.remove();renderEmployees();audit('Employee Management','CREATE',emp.email);if(window.toast)toast('Employee created: '+emp.name);};
+  if(!editing&&String(fd.get('password')||'').length<6){err.textContent='Password must be at least 6 characters.';return}
+  if(next.mobile&&next.mobile.length!==10){err.textContent='Enter valid 10-digit mobile number.';return}
+  const list=employees();
+  if(list.some(x=>String(x.id)!==String(next.id)&&String(x.email).toLowerCase()===next.email)){err.textContent='Employee already exists with this email.';return}
+  if(next.mobile&&list.some(x=>String(x.id)!==String(next.id)&&x.mobile===next.mobile)){err.textContent='Employee already exists with this mobile number.';return}
+  const i=list.findIndex(x=>String(x.id)===String(next.id));
+  if(i>=0)list[i]={...list[i],...next};else list.push(next);
+  saveEmployees(list);wrap.remove();renderEmployees();audit('Employee Management',editing?'EDIT':'CREATE',next.email);
+  const backend=await empBackend(editing?'update':'create',next,editing?undefined:String(fd.get('password')));
+  if(window.toast)toast(backend.ok?('Employee '+(editing?'updated':'created')+': '+next.name):('Saved in app: '+next.name+'. Login backend sync pending — '+backend.error));
+ };}
+function createEmployee(){openEmployeeDialog(null,false)}
+function openResetPassword(emp){
+ if(!emp)return;document.getElementById('svEmployeeDialog')?.remove();
+ const selfEmail=String(window.PatelBackend?.user?.email||'').toLowerCase();
+ const isSelf=selfEmail&&selfEmail===String(emp.email).toLowerCase();
+ const wrap=document.createElement('div');wrap.id='svEmployeeDialog';wrap.style.cssText='position:fixed;inset:0;z-index:99990;background:#15202dcc;display:grid;place-items:center;padding:12px';
+ wrap.innerHTML=`<form id="svResetForm" style="width:min(520px,100%);max-height:94vh;overflow:auto;background:#fff;padding:18px;border-radius:14px;color:#253140">
+ <div style="font-size:20px;font-weight:850;margin-bottom:4px">Reset Password</div>
+ <div style="font-size:13px;color:#64748b;margin-bottom:14px"><b>${esc(emp.name)}</b> · ${esc(emp.email)}</div>
+ <label>New Password<input required type="password" id="svResetNew" class="field" minlength="6" autocomplete="new-password" style="width:100%;margin:5px 0 12px"></label>
+ <label>Confirm Password<input required type="password" id="svResetConfirm" class="field" minlength="6" autocomplete="new-password" style="width:100%;margin:5px 0 12px"></label>
+ <div id="svResetError" style="color:#c51c2a;margin:8px 0;font-size:12px"></div>
+ <div style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap"><button type="button" class="btn" id="svResetEmail">Send Reset Email</button><span style="display:flex;gap:8px"><button type="button" class="btn" id="svResetCancel">Cancel</button><button class="btn primary" type="submit">Set New Password</button></span></div></form>`;
+ document.body.appendChild(wrap);
+ const err=wrap.querySelector('#svResetError');
+ wrap.querySelector('#svResetCancel').onclick=()=>wrap.remove();
+ wrap.addEventListener('click',e=>{if(e.target===wrap)wrap.remove()});
+ wrap.querySelector('#svResetEmail').onclick=async()=>{
+  const client=window.PatelSupabase;if(!client?.auth?.resetPasswordForEmail){err.textContent='Login service ready nathi.';return}
+  const {error}=await client.auth.resetPasswordForEmail(emp.email,{redirectTo:location.origin+location.pathname});
+  if(error){err.textContent=error.message;return}
+  const list=employees();const i=list.findIndex(x=>String(x.id)===String(emp.id));if(i>=0){list[i].passwordResetRequestedAt=new Date().toISOString();saveEmployees(list)}
+  wrap.remove();audit('Employee Management','RESET EMAIL',emp.email);if(window.toast)toast('Reset email sent: '+emp.email);};
+ wrap.querySelector('#svResetForm').onsubmit=async e=>{e.preventDefault();
+  const np=wrap.querySelector('#svResetNew').value,cp=wrap.querySelector('#svResetConfirm').value;
+  if(np.length<6){err.textContent='Password must be at least 6 characters.';return}
+  if(np!==cp){err.textContent='New password and confirm password do not match.';return}
+  if(isSelf){const {error}=await window.PatelSupabase.auth.updateUser({password:np});
+   if(error){err.textContent=error.message;return}}
+  else{const backend=await empBackend('reset-password',emp,np);
+   if(!backend.ok){err.textContent='Password set thai shakyo nathi: '+backend.error+'. Backend deploy thaya pachhi try karo, athava Send Reset Email vapro.';return}}
+  const list=employees();const i=list.findIndex(x=>String(x.id)===String(emp.id));if(i>=0){list[i].passwordResetAt=new Date().toISOString();saveEmployees(list)}
+  wrap.remove();renderEmployees();audit('Employee Management','RESET PASSWORD',emp.email);
+  if(window.toast)toast('Password reset done: '+emp.name);};
 }
-document.addEventListener('click',e=>{if(e.target.closest('#svNewEmployee')){e.preventDefault();e.stopImmediatePropagation();createEmployee()}},true);
-
+document.addEventListener('click',e=>{
+ const edit=e.target.closest('[data-emp-edit]'),perm=e.target.closest('[data-emp-permission]'),reset=e.target.closest('[data-emp-reset]'),tog=e.target.closest('[data-emp-toggle]'),del=e.target.closest('[data-emp-delete]');
+ if(edit){e.preventDefault();openEmployeeDialog(empById(edit.dataset.empEdit),false);return}
+ if(perm){e.preventDefault();openEmployeeDialog(empById(perm.dataset.empPermission),true);return}
+ if(reset){e.preventDefault();openResetPassword(empById(reset.dataset.empReset));return}
+ if(tog){e.preventDefault();const list=employees();const i=list.findIndex(x=>String(x.id)===String(tog.dataset.empToggle));if(i<0)return;
+  if(isSuperEmp(list[i])&&list[i].status==='Active'){alert('Super Admin ne deactivate kari shakay nahi.');return}
+  list[i].status=list[i].status==='Active'?'Inactive':'Active';saveEmployees(list);renderEmployees();audit('Employee Management',list[i].status.toUpperCase(),list[i].email);
+  empBackend('update',list[i]).then(b=>{if(window.toast)toast(list[i].name+' '+list[i].status+(b.ok?'':' (app ma save, backend sync pending)'))});return}
+ if(del){e.preventDefault();const emp=empById(del.dataset.empDelete);if(!emp||isSuperEmp(emp))return;
+  if(!confirm('Delete employee '+emp.name+' ('+emp.email+')?'))return;
+  saveEmployees(employees().filter(x=>String(x.id)!==String(emp.id)));renderEmployees();audit('Employee Management','DELETE',emp.email);
+  empBackend('delete',emp).then(b=>{if(window.toast)toast(b.ok?'Employee deleted: '+emp.name:'App mathi delete thayu; login backend sync pending — '+b.error)});return}
+ if(e.target.closest('#svNewEmployee')){e.preventDefault();e.stopImmediatePropagation();createEmployee()}
+},true);
+window.PatelEmployees={render:renderEmployees,edit:id=>openEmployeeDialog(empById(id),false),permission:id=>openEmployeeDialog(empById(id),true),resetPassword:id=>openResetPassword(empById(id)),create:createEmployee,list:employees};
 $('svEmployeeSearch')?.addEventListener('input',renderEmployees);
+$('svEmployeeDesignationFilter')?.addEventListener('change',renderEmployees);
+$('svEmployeeCityFilter')?.addEventListener('change',renderEmployees);
 // 6 Audit render (Rakesh excluded at save; also filter old)
 function renderAudit(){const view=$('view-audit');if(!view)return;const tb=view.querySelector('tbody');if(!tb)return;const rows=(read().audit||[]).filter(a=>!/rakesh\s*anjara/i.test(a.user||''));
  tb.innerHTML=rows.length?rows.map(a=>`<tr><td>${esc(new Date(a.at).toLocaleString('en-IN'))}</td><td>${esc(a.user)}</td><td>—</td><td>${esc(a.module)}</td><td>${esc(a.action)}</td><td>${esc(a.ref)}</td><td>${esc(a.status)}</td><td>Saved</td></tr>`).join(''):'<tr><td colspan="8" class="empty">No activity records yet. Rakesh Anjara activity is not saved in audit.</td></tr>';
