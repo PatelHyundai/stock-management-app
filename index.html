@@ -3654,10 +3654,7 @@ $('otfPhoneSearch')?.addEventListener('input',searchQuotes);
 $('otfPhoneSearch')?.addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();searchQuotes()}});
 // 4+7 Stock placeholder + retail auto
 function stockRows(){const d=read();return d.stockRows||d.stock||[]}
-function renderStockPlaceholder(){const view=$('view-stock');if(!view||$('liveStockLinkBox'))return;const head=view.querySelector('.page-head');
- const box=document.createElement('div');box.id='liveStockLinkBox';box.className='notice';box.style.margin='12px 0';
- box.innerHTML='<b>Live Stock Register:</b> Link connect થશે ત્યારે data અહીં automatic દેખાશે. Excelમાં આપણે ખાલી <b>viewer</b> છીએ — Excelમાં કોઈ change થશે નહીં, ખાલી data લઈને અહીં બતાવાશે.';
- head?.after(box);}
+function renderStockPlaceholder(){var b=document.getElementById('liveStockLinkBox');if(b)b.remove();}
 function renderRetail(){const tb=$('retailRows');if(!tb)return;const rows=stockRows().filter(r=>/retail|delivered|billing/i.test(JSON.stringify(r)));
  if(rows.length){tb.innerHTML=rows.map(r=>`<tr><td>${esc(r.customer||r.Customer||'—')}</td><td>${esc(r.model||r.Model||r.vehicle||'—')}</td><td>${esc(r.vin||r.chassis||r.Chassis||'—')}</td><td>${esc(r.status||r.stage||'Retail')}</td></tr>`).join('')}
  const st=$('retailReportStatus');if(st)st.textContent=rows.length?rows.length+' retail records (auto from Stock Register)':'Retail records will appear automatic from Stock Register when live stock connects.';}
@@ -3815,13 +3812,7 @@ function setCounts(){
   });
   return c;
 }
-function statusBox(html){
-  var view=$('view-stock'); if(!view)return;
-  var box=$('liveStockLinkBox');
-  if(!box){box=document.createElement('div');box.id='liveStockLinkBox';box.className='notice';box.style.margin='12px 0';
-    var head=view.querySelector('.page-head'); if(head)head.after(box); else view.prepend(box);}
-  box.innerHTML=html;
-}
+function statusBox(html){var box=$('liveStockLinkBox');if(box)box.remove();}
 function filteredRows(){
   var q=norm(($('stockSearch')||{}).value||'');
   var stage=(($('stockStageFilter')||{}).value||'All');
@@ -4641,6 +4632,29 @@ setInterval(setDashboard,30000);
  #stockScrollBottom .stock-scroll-info{width:100%;margin-left:0}
 }
 @media(max-width:420px){#view-stock .stock-filter-grid{grid-template-columns:repeat(2,minmax(0,1fr))!important}#view-stock .table-wrap{max-height:calc(100dvh - 340px)!important}}
+/* Live-test compact fix: no blank gap, full-width filters, icon clear, no truncation */
+#view-stock .page-head{display:flex!important;align-items:center!important;justify-content:space-between!important;gap:10px!important;margin:0 0 6px!important}
+#view-stock .stock-page-actions{display:flex!important;flex-direction:row!important;flex-wrap:nowrap!important;gap:6px!important;flex:0 0 auto!important;width:auto!important}
+#view-stock .stock-page-actions .btn,#view-stock .stock-page-actions #addVehicle{width:auto!important;min-width:0!important;min-height:34px!important;height:34px!important;padding:5px 10px!important;font-size:12px!important;white-space:nowrap!important}
+#view-stock .stock-toolbar{display:block!important;width:100%!important;padding:7px 9px!important;margin:0 0 6px!important}
+#view-stock .stock-search{position:relative!important;width:100%!important;margin:0 0 6px!important;min-height:0!important}
+#view-stock .stock-search svg{position:absolute!important;left:12px!important;top:50%!important;transform:translateY(-50%)!important;pointer-events:none!important;z-index:2!important}
+#view-stock .stock-search input{width:100%!important;height:36px!important;min-height:36px!important;padding:6px 10px 6px 38px!important;box-sizing:border-box!important}
+#view-stock .stock-filter-grid{display:grid!important;width:100%!important;grid-template-columns:repeat(7,minmax(0,1fr))!important;gap:6px!important}
+#view-stock .stock-filter-control{max-width:none!important;min-width:0!important;width:100%!important}
+#view-stock .stock-filter-control select{width:100%!important;min-width:0!important}
+#view-stock .card:has(#stockTable){margin:0!important}
+#liveStockLinkBox{display:none!important;height:0!important;margin:0!important;padding:0!important;border:0!important}
+#view-stock #stockTable th,#view-stock #stockTable td{width:auto!important;min-width:0!important;max-width:none!important;overflow:visible!important;text-overflow:clip!important}
+#view-stock #stockTable td{position:static!important}
+#view-stock #stockTable thead th{position:sticky!important;top:0!important}
+#view-stock #stockTable .stock-cell{display:block!important;max-height:none!important;-webkit-line-clamp:unset!important;overflow:visible!important;text-overflow:clip!important}
+#view-stock #stockTable .stock-cell-variant,#view-stock #stockTable .stock-cell-spec{white-space:normal!important;overflow-wrap:anywhere!important;word-break:normal!important}
+#view-stock #stockTable .stock-cell-hmi{white-space:nowrap!important}
+@media(max-width:1100px){#view-stock .stock-filter-grid{grid-template-columns:repeat(4,minmax(0,1fr))!important}}
+@media(max-width:760px){#view-stock .page-head{flex-wrap:wrap!important}#view-stock .stock-page-actions{width:100%!important;flex-wrap:wrap!important}#view-stock .stock-filter-grid{grid-template-columns:repeat(3,minmax(0,1fr))!important}}
+@media(max-width:420px){#view-stock .stock-filter-grid{grid-template-columns:repeat(2,minmax(0,1fr))!important}}
+
 </style>
 <script id="patel-stock-layout-final">
 (function(){
@@ -4688,8 +4702,9 @@ function distinct(rows,idx){if(idx<0)return[];var seen={},out=[];rows.forEach(fu
 function widthFor(header,maxLen,mobile){
  var h=norm(header);
  if(/sr no/.test(h))return mobile?44:50;
- if(/spec/.test(h))return mobile?98:116;
- if(/variant/.test(h)&&!/code/.test(h))return mobile?134:172;
+ if(/hmi/.test(h)&&/invoice/.test(h))return mobile?128:152;
+ if(/spec/.test(h))return mobile?112:134;
+ if(/variant|varient/.test(h)&&!/code/.test(h))return mobile?152:196;
  if(/order no|hsn/.test(h))return mobile?84:96;
  if(/customer|allocation/.test(h))return mobile?126:160;
  if(/vin|chassis/.test(h))return mobile?128:146;
@@ -4744,7 +4759,7 @@ function apply(force){
    dataRows.forEach(function(r){var v=String(r[j]||'').trim();if(v&&v!=='—'&&v!=='#N/A')useful++;maxLen=Math.max(maxLen,Math.min(v.length,34))});
    var generic=/^column \d+$/i.test(h);
    if(!useful||generic)return mobile?76:92;
-   return Math.max(j===1?(mobile?84:100):0,widthFor(h,maxLen,mobile));
+   return Math.max(j===1?(mobile?128:152):0,widthFor(h,maxLen,mobile));
   });
   var old=table.querySelector('colgroup');if(old)old.remove();
   var cg=document.createElement('colgroup');
@@ -4755,9 +4770,11 @@ function apply(force){
   trs.forEach(function(tr){
    Array.from(tr.children).forEach(function(td,j){
     td.style.display=widths[j]?'':'none';
-    if(td.children.length===1&&td.firstChild.classList&&td.firstChild.classList.contains('stock-cell'))return;
+    var hh=(headers[j]||'').toLowerCase();
+    var cls='stock-cell'+(/variant|varient/.test(hh)&&!/code/.test(hh)?' stock-cell-variant':/spec/.test(hh)?' stock-cell-spec':(/hmi/.test(hh)&&/invoice/.test(hh))||j===1?' stock-cell-hmi nowrap':/vin|chassis|engine|contact|mobile|date|amount|order|hsn|code|sr no|age|key|number|price|deal|due/i.test(hh)?' nowrap':'');
+    if(td.children.length===1&&td.firstChild.classList&&td.firstChild.classList.contains('stock-cell')){td.firstChild.className=cls;return}
     var text=td.textContent.trim();td.title=text;
-    var div=document.createElement('div');div.className='stock-cell'+(/vin|chassis|engine|contact|mobile|date|amount|spec|order|hsn|code|sr no|age|key|number|price|deal|due/i.test(headers[j]||'')?' nowrap':'');div.textContent=text||'—';
+    var div=document.createElement('div');div.className=cls;div.textContent=text||'—';
     td.textContent='';td.appendChild(div);
    });
   });
