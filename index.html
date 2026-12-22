@@ -3483,7 +3483,8 @@ function isSuperEmp(e){return e.designation==='Super Admin'||String(e.email).toL
 function isRakeshEmp(e){return !!e&&(String(e.id)==='rakesh-anjara'||String(e.email||'').toLowerCase()==='anjararakesh98@gmail.com')}
 async function empBackend(action,emp,password){
  const client=window.PatelSupabase;if(!client?.functions?.invoke)return{ok:false,error:'Login backend not ready'};
- try{const {data,error}=await client.functions.invoke('employee-admin',{body:{action,employee:emp,password:password||undefined}});
+ const clean={...emp};if(!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(String(clean.id||'')))delete clean.id;
+ try{const {data,error}=await client.functions.invoke('employee-admin',{body:{action,email:clean.email,name:clean.name,employee:clean,password:password||undefined}});
   if(error)throw error;if(data&&data.ok===false)throw new Error(data.error||'Backend error');return{ok:true,data};
  }catch(e){return{ok:false,error:e.message||String(e)}}}
 function renderEmployees(){const view=$('view-employees');if(!view)return;const tb=view.querySelector('tbody');if(!tb)return;
