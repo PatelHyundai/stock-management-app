@@ -2193,7 +2193,7 @@ body{background:#F5F8FC!important;color:#1D2733!important}
 
 </section>
 <section class="view" id="view-audit">
- <div class="page-head"><div><div class="breadcrumb">← Dashboard</div><div class="eyebrow">PATEL HYUNDAI</div><h1>Audit History</h1><div class="subtitle">Login, Quotation and Order Book (OTF) activity</div></div><div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn danger" type="button" id="auditClearAll" hidden>Delete All</button><button class="btn" onclick="window.PatelAuditAdmin?.render?.();toast('Audit history refreshed')">⟳ &nbsp;Refresh</button></div></div>
+ <div class="page-head"><div><div class="breadcrumb">← Dashboard</div><div class="eyebrow">PATEL HYUNDAI</div><h1>Audit History</h1><div class="subtitle">Login, Quotation and Order Book (OTF) activity</div></div><div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center"><span id="auditPeriodDelete" hidden style="display:inline-flex;gap:6px;align-items:center"><select id="auditDeletePeriod" class="field" aria-label="Delete audit period" style="width:auto;padding:7px 9px;font-size:12px"><option value="1">Last 1 Day</option><option value="7" selected>Last 7 Days</option><option value="30">Last 1 Month</option></select><button class="btn danger" type="button" id="auditDeletePeriodBtn">Delete</button></span><button class="btn danger" type="button" id="auditClearAll" hidden>Delete All</button><button class="btn" onclick="window.PatelAuditAdmin?.render?.();toast('Audit history refreshed')">⟳ &nbsp;Refresh</button></div></div>
  <div class="toolbar"><div class="search"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="m16 16 5 5"/></svg><input placeholder="Search employee, chassis, quotation, file, module..."></div><select><option>All actions</option><option>CREATE</option><option>EDIT</option><option>DELETE</option><option>LOGIN</option></select><button class="btn">Export CSV / Excel</button><button class="btn">Print / PDF</button></div>
  <div class="card"><div class="card-head"><div class="card-desc">0 activity records</div></div><div class="table-wrap"><table><thead><tr><th>Date &amp; Time</th><th>Employee</th><th>Designation</th><th>Module</th><th>Action</th><th>Reference</th><th>Status</th><th>Change Details</th><th>Action</th></tr></thead><tbody><tr><td colspan="9" class="empty">No activity records yet.</td></tr></tbody></table></div></div>
 </section>
@@ -3618,7 +3618,7 @@ function renderAudit(){const d=read();const rows=(d.audit||[]).filter(auditAllow
  const canDelete=isSuperAdminUser();
  tb.innerHTML=rows.length?rows.map((a,i)=>`<tr><td>${esc(new Date(a.at).toLocaleString('en-IN'))}</td><td>${esc(a.user)}</td><td>—</td><td>${esc(a.module)}</td><td>${esc(a.action)}</td><td>${esc(a.ref)}</td><td>${esc(a.status)}</td><td>Saved</td><td>${canDelete?`<button class="btn small danger" type="button" data-audit-delete="${i}">Delete</button>`:'—'}</td></tr>`).join(''):'<tr><td colspan="9" class="empty">No activity records yet. Rakesh Anjara activity is not saved in audit.</td></tr>';
  const desc=view.querySelector('.card-desc');if(desc)desc.textContent=rows.length+' activity records';
- const clearBtn=$('auditClearAll');if(clearBtn)clearBtn.hidden=!(canDelete&&rows.length);}
+ const clearBtn=$('auditClearAll');if(clearBtn)clearBtn.hidden=!(canDelete&&rows.length);const periodBox=$('auditPeriodDelete');if(periodBox){periodBox.hidden=!(canDelete&&rows.length);periodBox.style.display=(canDelete&&rows.length)?'inline-flex':'none'}}
 function deleteAuditRecord(index){if(!isSuperAdminUser()){if(window.toast)toast('Only Super Admin can delete audit history');return}
  const d=read();const rows=(d.audit||[]).filter(auditAllowed);const target=rows[Number(index)];if(!target)return;
  if(!confirm('Delete this audit record?\n'+target.module+' · '+target.action+' · '+(target.ref||target.user)))return;
@@ -3628,9 +3628,18 @@ function clearAuditHistory(){if(!isSuperAdminUser()){if(window.toast)toast('Only
  const d=read();const count=(d.audit||[]).filter(auditAllowed).length;if(!count)return;
  if(!confirm('Delete all '+count+' audit history records?'))return;
  d.audit=[];write(d);renderAudit();if(window.toast)toast('Audit history deleted');}
+function deleteAuditPeriod(){if(!isSuperAdminUser()){if(window.toast)toast('Only Super Admin can delete audit history');return}
+ const days=Number($('auditDeletePeriod')?.value||7);const label=days===1?'Last 1 Day':days===30?'Last 1 Month':'Last 7 Days';
+ const cutoff=Date.now()-days*24*60*60*1000;const d=read();const rows=(d.audit||[]).filter(auditAllowed);
+ const count=rows.filter(a=>new Date(a.at).getTime()>=cutoff).length;
+ if(!count){if(window.toast)toast('No audit records in '+label);return}
+ if(!confirm('Delete '+count+' audit history records from '+label+'?'))return;
+ d.audit=rows.filter(a=>new Date(a.at).getTime()<cutoff);write(d);renderAudit();
+ if(window.toast)toast(count+' audit records deleted ('+label+')');}
 document.addEventListener('click',e=>{const del=e.target.closest('[data-audit-delete]');if(del){e.preventDefault();deleteAuditRecord(del.dataset.auditDelete);return}
+ if(e.target.closest('#auditDeletePeriodBtn')){e.preventDefault();deleteAuditPeriod();return}
  if(e.target.closest('#auditClearAll')){e.preventDefault();clearAuditHistory()}});
-window.PatelAuditAdmin={render:renderAudit,remove:deleteAuditRecord,clearAll:clearAuditHistory};
+window.PatelAuditAdmin={render:renderAudit,remove:deleteAuditRecord,clearAll:clearAuditHistory,deletePeriod:deleteAuditPeriod};
 // 3 Order Book quotation search from all dept stores + legacy
 function allQuotes(){let out=[];const push=v=>{if(Array.isArray(v))v.forEach(push);else if(v&&typeof v==='object'){if(v.phone||v.mobile||v.customer||v.no)out.push(v);else Object.values(v).forEach(push)}};
  for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i);if(!/quote/i.test(k))continue;try{push(JSON.parse(localStorage.getItem(k)||'null'))}catch(e){}}
