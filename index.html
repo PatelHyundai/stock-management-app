@@ -3544,11 +3544,10 @@ setTimeout(init,800);
 <script id="patel-live-stock-sheet">
 (function(){
 'use strict';
-var SHEET_ID='1B0omFhMuITyskTlClZTFTebwll1A_-uaGXxFFUvE_00';
-var GID='1837238238';
-// Viewer-only read: gviz CSV export. This never writes to the Google Sheet.
-var CSV_URL='https://docs.google.com/spreadsheets/d/'+SHEET_ID+'/gviz/tq?tqx=out:csv&gid='+GID;
-var state={headers:[],rows:[],loaded:false,error:''};
+// Live stock comes only through the Supabase sheet-sync Edge Function.
+// The Google Sheet stays private (viewer-only bridge); the app never
+// talks to Google directly and never writes to the Sheet.
+var state={headers:[],rows:[],loaded:false,error:'',syncedAt:'',loading:null};
 function $(id){return document.getElementById(id)}
 function esc(v){return String(v==null?'':v).replace(/[&<>"']/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]})}
 function parseCSV(text){
@@ -3586,6 +3585,12 @@ function statusText(row){
   if(!idx.length)return row.join(' ');
   return idx.map(function(i){return row[i]||''}).join(' ');
 }
+function customerName(row){
+  var i=colIndex(['booking allocation customer name','customer name','allocation','customer']);
+  if(i<0)return '';
+  var v=String(row[i]==null?'':row[i]).trim();
+  return /^(#n\/a|n\/a|-|—|na|nil|null)$/i.test(v)?'':v;
+}
 function classify(row){
   var t=' '+norm(statusText(row))+' ',all=' '+norm(row.join(' '))+' ';
   var has=function(re,s){return re.test(s||t)};
@@ -3593,7 +3598,7 @@ function classify(row){
   var k={retail:false,hold:false,allotted:false,transit:false,free:false,_all:all};
   if(has(/\b(retail|delivered|delivery|billed|billing|sold)\b/))k.retail=true;
   else if(has(/\bhold\b/))k.hold=true;
-  else if(has(/\ballot/)||/\ballocat/.test(all))k.allotted=true;
+  else if(has(/\ballot/)||/\ballocat/.test(all)||customerName(row))k.allotted=true;
   else if(has(/\btransit\b/))k.transit=true;
   else if(has(/\b(open|free|available)\b/)||/\bin stock\b/.test(t))k.free=true; else if(!/transit/.test(all))k.free=true;
   return k;
@@ -3665,34 +3670,75 @@ function renderRetail(){
 }
 function renderAll(){
   var c=setCounts(); renderStock(); renderRetail();
-  statusBox('<b>Live Stock Register:</b> Stock Master સાથે connect છે · '+c.total+' records · Main '+c.main+' · Free '+c.free+' · Allotted '+c.allotted+' · Hold '+c.hold+' · Retail '+c.retail+' · Transit '+c.transit+'. Excelમાં આપણે ખાલી <b>viewer</b> છીએ — Excelમાં કોઈ change થતો નથી, ખાલી data લઈને અહીં બતાવાય છે.');
+  statusBox('<b>Live Stock Register:</b> Stock Master સાથે backendથી connect છે · '+c.total+' records · Main '+c.main+' · Free '+c.free+' · Allotted '+c.allotted+' · Hold '+c.hold+' · Retail '+c.retail+' · Transit '+c.transit+(state.syncedAt?' · Updated '+new Date(state.syncedAt).toLocaleTimeString('en-IN'):'')+'. Sheet private છે અને આપણે ખાલી <b>viewer</b> છીએ — Sheetમાં કોઈ change થતો નથી. દર 2 મિનિટે automatic refresh થાય છે.');
+}
+function normalizePayload(data){
+  var headers,rows;
+  if(data&&Array.isArray(data.headers)&&Array.isArray(data.rows)){
+    headers=data.headers;rows=data.rows;
+  }else if(data&&Array.isArray(data.values)){
+    var values=data.values.filter(function(r){return Array.isArray(r)&&r.some(function(c){return String(c==null?'':c).trim()})});
+    if(!values.length)throw new Error('No data in Stock Master');
+    var hi=findHeader(values);headers=values[hi];rows=values.slice(hi+1);
+  }else{
+    throw new Error('sheet-sync returned no stock data');
+  }
+  headers=headers.map(function(h,i){return String(h==null?'':h).trim()||('Column '+(i+1))});
+  rows=rows.filter(function(r){return Array.isArray(r)&&r.some(function(c){return String(c==null?'':c).trim()})})
+    .map(function(r){return headers.map(function(_,i){return r[i]==null?'':String(r[i])})});
+  var last=headers.length-1;
+  while(last>0&&rows.every(function(r){return !String(r[last]||'').trim()}))last--;
+  headers=headers.slice(0,last+1);
+  rows=rows.map(function(r){return r.slice(0,headers.length)});
+  if(!headers.length||!rows.length)throw new Error('No data in Stock Master');
+  return{headers:headers,rows:rows};
+}
+function functionErrorMessage(result){
+  var err=result&&result.error;
+  var base=(err&&err.message)||'sheet-sync failed';
+  var ctx=err&&err.context;
+  if(ctx&&typeof ctx.json==='function'){
+    return ctx.json().then(function(body){
+      return (body&&(body.detail||body.error))||base;
+    }).catch(function(){return base});
+  }
+  return Promise.resolve(base);
 }
 function load(){
-  statusBox('<b>Live Stock Register:</b> Stock Masterમાંથી data લવાય છે… (viewer only, Excelમાં કોઈ change નહીં)');
-  return fetch(CSV_URL+'&_='+Date.now(),{credentials:'omit',cache:'no-store'})
-    .then(function(res){if(!res.ok)throw new Error('HTTP '+res.status);return res.text()})
-    .then(function(text){
-      if(/<html|sign in|accounts\.google/i.test(text.slice(0,500)))throw new Error('Sheet is not shared for viewer reading');
-      var rows=parseCSV(text).filter(function(r){return r.some(function(c){return String(c).trim()})});
-      if(!rows.length)throw new Error('No data in Stock Master');
-      var hi=findHeader(rows);
-      state.headers=rows[hi].map(function(h,i){return String(h||'').trim()||('Column '+(i+1))});
-      // Trim fully-empty trailing columns
-      var last=state.headers.length-1;
-      while(last>0&&rows.every(function(r){return !String(r[last]||'').trim()}))last--;
-      state.headers=state.headers.slice(0,last+1);
-      state.rows=rows.slice(hi+1).filter(function(r){return r.some(function(c){return String(c).trim()})});
-      state.loaded=true; state.error='';
-      renderAll();
-      return counts();
-    })
-    .catch(function(err){
-      state.loaded=false; state.error=err.message;
-      statusBox('<b>Live Stock Register:</b> હાલ Sheet વાંચી શકાતી નથી ('+esc(err.message)+'). Google Sheetમાં Share → General access → <b>Anyone with the link · Viewer</b> કરો એટલે data automatic આવશે. આપણે ખાલી viewer છીએ — Excelમાં કોઈ change થશે નહીં.');
-      throw err;
-    });
+  if(state.loading)return state.loading;
+  statusBox('<b>Live Stock Register:</b> Stock Masterમાંથી backend દ્વારા live data લવાય છે… (Sheet private, viewer only)');
+  var promise=(async function(){
+    var client=window.PatelSupabase;
+    if(!client||!client.functions)throw new Error('Supabase login service not ready');
+    var sessionResult=await client.auth.getSession();
+    var session=sessionResult&&sessionResult.data&&sessionResult.data.session;
+    if(!session)throw new Error('Login પછી live stock automatic આવશે');
+    var result=await client.functions.invoke('sheet-sync',{body:{}});
+    if(result.error)throw new Error(await functionErrorMessage(result));
+    var data=result.data;
+    if(!data||data.ok===false)throw new Error((data&&(data.detail||data.error))||'sheet-sync failed');
+    var normalized=normalizePayload(data);
+    state.headers=normalized.headers;
+    state.rows=normalized.rows;
+    state.loaded=true;state.error='';
+    state.syncedAt=data.syncedAt||data.synced_at||new Date().toISOString();
+    renderAll();
+    window.dispatchEvent(new CustomEvent('patel:stock-updated',{detail:{counts:counts(),syncedAt:state.syncedAt}}));
+    return counts();
+  })().catch(function(err){
+    // Keep last good data on a transient sync failure; only mark
+    // not-loaded when we have never received stock.
+    if(!state.rows.length)state.loaded=false;
+    state.error=err.message;
+    statusBox('<b>Live Stock Register:</b> હાલ backendથી data વાંચી શકાતો નથી ('+esc(err.message)+'). Sheet private જ છે — backend sync check કરો. Sheetમાં કોઈ change થતો નથી.');
+    throw err;
+  }).finally(function(){
+    if(state.loading===promise)state.loading=null;
+  });
+  state.loading=promise;
+  return promise;
 }
-window.PatelLiveStock={load:load,counts:counts,state:state,csvUrl:CSV_URL,_parseCSV:parseCSV,_classify:classify};
+window.PatelLiveStock={load:load,counts:counts,state:state,source:'supabase-sheet-sync',_parseCSV:parseCSV,_classify:classify,_normalizePayload:normalizePayload};
 function init(){
   ['stockSearch','stockStageFilter','stockStatusFilter'].forEach(function(id){
     var el=$(id); if(el&&!el.dataset.liveStockBound){el.dataset.liveStockBound='1';
@@ -3709,6 +3755,7 @@ function init(){
   var rr=$('retailRefresh');
   if(rr&&!rr.dataset.liveStockBound){rr.dataset.liveStockBound='1';
     rr.addEventListener('click',function(){load().catch(function(){})});}
+  window.addEventListener('patel:ready',function(){load().catch(function(){})});
   load().catch(function(){});
   setInterval(function(){load().catch(function(){})},120000);
 }
@@ -3778,7 +3825,7 @@ function cloneBind(el,ev,fn){if(!el||el.dataset.patelFinalBound)return el;var c=
 /* ---------- Stock data source: live Sheet (viewer) or uploaded Excel fallback ---------- */
 function getStock(){
   var live=window.PatelLiveStock&&window.PatelLiveStock.state;
-  if(live&&live.loaded&&live.rows.length)return{headers:live.headers,rows:live.rows,source:'Live Google Sheet (viewer only)'};
+  if(live&&live.loaded&&live.rows.length)return{headers:live.headers,rows:live.rows,source:'Live Stock Master via Supabase (Sheet private, viewer only)'};
   var d=read();
   if(d.uploadedStock&&d.uploadedStock.headers&&d.uploadedStock.rows)return{headers:d.uploadedStock.headers,rows:d.uploadedStock.rows,source:'Uploaded Excel: '+(d.uploadedStock.file||'')};
   if(Array.isArray(d.stockRows)&&d.stockRows.length&&typeof d.stockRows[0]==='object'&&!Array.isArray(d.stockRows[0])){
@@ -3817,7 +3864,7 @@ function setDashboard(){
   var box=$('dashboardLiveStatus');
   if(box){
     if(s.rows.length)box.innerHTML='Live stock: <b>'+esc(s.source)+'</b> · '+c.total+' records · Main '+c.main+' · Free '+c.free+' · Allotted '+c.allotted+' · Hold '+c.hold+' · Retail '+c.retail+' · Transit '+c.transit+' · Updated '+new Date().toLocaleTimeString('en-IN');
-    else box.innerHTML='Dashboard live data હજી આવ્યું નથી. Google Sheetમાં <b>Share → Anyone with the link → Viewer</b> કરો, અથવા Excel Uploadમાં stock file upload કરો. Sheetમાં આપણે ખાલી viewer છીએ — કોઈ change થશે નહીં.';
+    else box.innerHTML='Dashboard live data હજી આવ્યું નથી. Login પછી Supabase backendથી Stock Master automatic sync થશે, અથવા Excel Uploadમાં stock file upload કરો. Sheet private છે અને આપણે ખાલી viewer છીએ — કોઈ change થશે નહીં.';
   }
   return c;
 }
@@ -4256,6 +4303,7 @@ function init(){
   setDashboard();renderStockFinal();renderRetailReport();
 }
 window.PatelFinal={refreshLive:refreshLive,renderRetailReport:renderRetailReport,renderStockFinal:renderStockFinal,counts:counts,retailRecords:retailRecords,_zipStore:zipStore,_unzipEntries:unzipEntries};
+window.addEventListener('patel:stock-updated',function(){setDashboard();renderStockFinal();renderRetailReport()});
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',init);else init();
 window.addEventListener('patel:ready',function(){init();refreshLive()});
 document.addEventListener('visibilitychange',function(){if(!document.hidden){setDashboard();refreshLive()}});
