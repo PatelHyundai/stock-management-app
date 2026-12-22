@@ -3480,6 +3480,7 @@ function employees(){const d=read();if(!Array.isArray(d.employees)||!d.employees
 function saveEmployees(list){const d=read();d.employees=list;write(d)}
 function empById(id){return employees().find(e=>String(e.id)===String(id))}
 function isSuperEmp(e){return e.designation==='Super Admin'||String(e.email).toLowerCase()==='anjararakesh98@gmail.com'}
+function isRakeshEmp(e){return !!e&&(String(e.id)==='rakesh-anjara'||String(e.email||'').toLowerCase()==='anjararakesh98@gmail.com')}
 async function empBackend(action,emp,password){
  const client=window.PatelSupabase;if(!client?.functions?.invoke)return{ok:false,error:'Login backend not ready'};
  try{const {data,error}=await client.functions.invoke('employee-admin',{body:{action,employee:emp,password:password||undefined}});
@@ -3491,11 +3492,12 @@ function renderEmployees(){const view=$('view-employees');if(!view)return;const 
  const all=employees();
  const rows=all.filter(e=>(!q||[e.name,e.email,e.mobile,e.designation,e.city].join(' ').toLowerCase().includes(q))&&(!des||e.designation===des)&&(!city||e.city===city));
  tb.innerHTML=rows.length?rows.map(e=>{const acc=e.access&&e.access.length?e.access:['—'];
-  return `<tr><td><button type="button" data-emp-edit="${esc(e.id)}" title="Edit ${esc(e.name)}" style="background:none;border:0;padding:0;font:inherit;font-weight:800;color:#0756c8;cursor:pointer;text-align:left">${esc(e.name)}</button></td><td>${esc(e.email)}</td><td>${esc(e.mobile||'—')}</td><td>${esc(e.designation)}</td><td>${esc(e.city)}</td><td title="${esc(acc.join(', '))}">${acc.includes('All')?'All Functions':esc(acc.length+' function(s): '+acc.join(', '))}</td><td><span class="pill ${e.status==='Active'?'green':''}">${esc(e.status)}</span></td><td><div style="display:flex;gap:6px;flex-wrap:wrap;min-width:230px"><button type="button" class="btn small" data-emp-edit="${esc(e.id)}">✎ Edit</button><button type="button" class="btn small" data-emp-permission="${esc(e.id)}">Permission</button><button type="button" class="btn small" data-emp-reset="${esc(e.id)}">Reset Password</button><button type="button" class="btn small" data-emp-toggle="${esc(e.id)}">${e.status==='Active'?'Deactivate':'Activate'}</button>${isSuperEmp(e)?'':`<button type="button" class="btn small danger" data-emp-delete="${esc(e.id)}">Delete</button>`}</div></td></tr>`}).join('')
+  return `<tr><td style="font-weight:800">${esc(e.name)}</td><td>${esc(e.email)}</td><td>${esc(e.mobile||'—')}</td><td>${esc(e.designation)}</td><td>${esc(e.city)}</td><td title="${esc(acc.join(', '))}">${acc.includes('All')?'All Functions':esc(acc.length+' function(s): '+acc.join(', '))}</td><td><span class="pill ${e.status==='Active'?'green':''}">${esc(e.status)}</span></td><td>${isRakeshEmp(e)?'<span aria-label="Protected account">—</span>':`<button type="button" class="btn small" data-emp-permission="${esc(e.id)}">Permission</button>`}</td></tr>`}).join('')
  :'<tr><td colspan="8" class="empty">No employees found.</td></tr>';
  const vals=view.querySelectorAll('.stat-value');if(vals[0])vals[0].textContent=all.length;if(vals[1])vals[1].textContent=all.filter(e=>e.status==='Active').length;if(vals[2])vals[2].textContent=all.filter(e=>e.status!=='Active').length;
  const pill=view.querySelector('.card-head .pill');if(pill)pill.textContent=rows.length+' / '+all.length+' users';}
 function openEmployeeDialog(emp,focusAccess){
+ if(emp&&isRakeshEmp(emp))return;
  document.getElementById('svEmployeeDialog')?.remove();
  const editing=!!emp;emp=emp||{name:'',email:'',mobile:'',city:'',designation:'',status:'Active',access:[]};
  const wrap=document.createElement('div');wrap.id='svEmployeeDialog';wrap.style.cssText='position:fixed;inset:0;z-index:99990;background:#15202dcc;display:grid;place-items:center;padding:12px';
@@ -3514,13 +3516,14 @@ function openEmployeeDialog(emp,focusAccess){
  <section id="svEmpAccessBox" style="border:1px solid #e1e6ed;border-radius:10px;padding:12px;margin:12px 0"><div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap"><h3 style="margin:0;font-size:14px">Function Permission</h3><span><button type="button" class="btn small" id="svEmpAllAccess">Select All</button> <button type="button" class="btn small" id="svEmpNoAccess">Clear</button></span></div>
  <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:8px;margin-top:10px">${EMP_MODULES.map(m=>`<label style="display:flex;align-items:center;gap:8px;padding:9px;border:1px solid #edf0f3;border-radius:8px"><input type="checkbox" name="module_access" value="${m}" ${acc.includes('All')||acc.includes(m)?'checked':''}><span>${m}</span></label>`).join('')}</div></section>
  <div id="svEmployeeError" style="color:#c51c2a;margin:8px 0;font-size:12px"></div>
- <div style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap">${editing?`<button type="button" class="btn" id="svEmpResetFromEdit">Reset Password</button>`:'<span></span>'}<span style="display:flex;gap:8px"><button type="button" id="svEmployeeCancel" class="btn">Cancel</button><button class="btn primary" type="submit">${editing?'Save Changes':'Create User'}</button></span></div></form>`;
+ <div style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap">${editing?`<span style="display:flex;gap:8px;flex-wrap:wrap"><button type="button" class="btn" id="svEmpResetFromEdit">Reset Password</button><button type="button" class="btn danger" id="svEmpDeleteFromEdit">Delete Employee</button></span>`:'<span></span>'}<span style="display:flex;gap:8px"><button type="button" id="svEmployeeCancel" class="btn">Cancel</button><button class="btn primary" type="submit">${editing?'Save Changes':'Create User'}</button></span></div></form>`;
  document.body.appendChild(wrap);
  const boxes=()=>[...wrap.querySelectorAll('[name=module_access]')];
  wrap.querySelector('#svEmpAllAccess').onclick=()=>boxes().forEach(b=>b.checked=true);
  wrap.querySelector('#svEmpNoAccess').onclick=()=>boxes().forEach(b=>b.checked=false);
  wrap.querySelector('#svEmployeeCancel').onclick=()=>wrap.remove();
  const rb=wrap.querySelector('#svEmpResetFromEdit');if(rb)rb.onclick=()=>{wrap.remove();openResetPassword(empById(emp.id)||emp)};
+ const db=wrap.querySelector('#svEmpDeleteFromEdit');if(db)db.onclick=()=>{const target=empById(emp.id)||emp;if(isRakeshEmp(target))return;if(!confirm('Delete employee '+target.name+' ('+target.email+')?'))return;wrap.remove();saveEmployees(employees().filter(x=>String(x.id)!==String(target.id)));renderEmployees();audit('Employee Management','DELETE',target.email);empBackend('delete',target).then(b=>{if(window.toast)toast(b.ok?'Employee deleted: '+target.name:'App mathi delete thayu; login backend sync pending — '+b.error)})};
  wrap.addEventListener('click',e=>{if(e.target===wrap)wrap.remove()});
  if(focusAccess)setTimeout(()=>wrap.querySelector('#svEmpAccessBox')?.scrollIntoView({behavior:'smooth',block:'center'}),60);
  wrap.querySelector('#svEmployeeForm').onsubmit=async e=>{e.preventDefault();const fd=new FormData(e.target);
@@ -3540,7 +3543,7 @@ function openEmployeeDialog(emp,focusAccess){
  };}
 function createEmployee(){openEmployeeDialog(null,false)}
 function openResetPassword(emp){
- if(!emp)return;document.getElementById('svEmployeeDialog')?.remove();
+ if(!emp||isRakeshEmp(emp))return;document.getElementById('svEmployeeDialog')?.remove();
  const selfEmail=String(window.PatelBackend?.user?.email||'').toLowerCase();
  const isSelf=selfEmail&&selfEmail===String(emp.email).toLowerCase();
  const wrap=document.createElement('div');wrap.id='svEmployeeDialog';wrap.style.cssText='position:fixed;inset:0;z-index:99990;background:#15202dcc;display:grid;place-items:center;padding:12px';
