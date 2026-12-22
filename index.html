@@ -3451,28 +3451,55 @@ window.patelAudit=audit;
 // 2 Employees local create/list
 function employees(){const d=read();if(!d.employees){d.employees=[{name:'Rakesh Anjara',email:'anjararakesh98@gmail.com',mobile:'9712424041',designation:'Super Admin',city:'Bhavnagar',status:'Active'}];write(d)}return d.employees}
 function renderEmployees(){const view=$('view-employees');if(!view)return;const tb=view.querySelector('tbody');if(!tb)return;const q=($('svEmployeeSearch')?.value||'').toLowerCase();const rows=employees().filter(e=>!q||JSON.stringify(e).toLowerCase().includes(q));
- tb.innerHTML=rows.length?rows.map(e=>`<tr><td><b>${esc(e.name)}</b></td><td>${esc(e.email)}</td><td>${esc(e.mobile)}</td><td>${esc(e.designation)}</td><td>${esc(e.city)}</td><td>All</td><td><span class="pill green">${esc(e.status)}</span></td><td>—</td></tr>`).join(''):'<tr><td colspan="8" class="empty">No employees found.</td></tr>';
+ tb.innerHTML=rows.length?rows.map(e=>`<tr><td><b>${esc(e.name)}</b></td><td>${esc(e.email)}</td><td>${esc(e.mobile)}</td><td>${esc(e.designation)}</td><td>${esc(e.city)}</td><td>${esc((e.access||['All']).join(', '))}</td><td><span class="pill green">${esc(e.status)}</span></td><td>—</td></tr>`).join(''):'<tr><td colspan="8" class="empty">No employees found.</td></tr>';
  const vals=view.querySelectorAll('.stat-value');if(vals[0])vals[0].textContent=employees().length;if(vals[1])vals[1].textContent=employees().filter(e=>e.status==='Active').length;if(vals[2])vals[2].textContent=employees().filter(e=>e.status!=='Active').length;
  const pill=view.querySelector('.pill');if(pill)pill.textContent=employees().length+' users';}
-function createEmployee(){const name=prompt('Employee name');if(!name)return;const email=prompt('Email');if(!email)return;const mobile=prompt('Mobile number')||'';const designation=prompt('Designation','Executive')||'Executive';const city=prompt('City','Bhavnagar')||'Bhavnagar';
- const d=read();d.employees=employees();if(d.employees.some(e=>e.email.toLowerCase()===email.toLowerCase())){alert('Employee already exists');return}
- d.employees.push({name,email,mobile,designation,city,status:'Active'});write(d);renderEmployees();audit('Employee Management','CREATE',email);if(window.toast)toast('Employee created');}
-document.addEventListener('click',e=>{if(e.target.closest('#svNewEmployee')){e.preventDefault();createEmployee()}});
+function createEmployee(){
+ document.getElementById('svEmployeeDialog')?.remove();
+ const wrap=document.createElement('div');wrap.id='svEmployeeDialog';wrap.style.cssText='position:fixed;inset:0;z-index:99990;background:#15202dcc;display:grid;place-items:center;padding:12px';
+ const roles=['Admin','General Manager','Manager','Accountant','HR','DMS','Executive','Reception','Driver'];
+ const modules=['Dashboard','Stock Register','Hold Register','Quotation','Quotation Management','Order Book','Order Book Management','Price List','Employee Management','Audit History','Retail Register','Excel Upload','Backup & Restore'];
+ wrap.innerHTML=`<form id="svEmployeeForm" style="width:min(760px,100%);max-height:94vh;overflow:auto;background:#fff;padding:18px;border-radius:14px;color:#253140">
+ <div style="font-size:20px;font-weight:850;margin-bottom:14px">Create Employee Login</div>
+ <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px">
+ <label>Full Name<input required name="full_name" class="field" autocomplete="off" style="width:100%;margin-top:5px"></label>
+ <label>Email<input required type="email" name="email" class="field" autocomplete="off" style="width:100%;margin-top:5px"></label>
+ <label>Mobile Number<input type="tel" inputmode="numeric" autocomplete="tel" maxlength="16" name="phone" class="field" placeholder="10-digit mobile number" style="width:100%;margin-top:5px"></label>
+ <label>City<select required name="city" class="field" style="width:100%;margin-top:5px"><option value="">Select City</option><option>Bhavnagar</option><option>Botad</option><option>Mahuva</option></select></label>
+ <label>Password<input required type="password" name="password" class="field" minlength="6" autocomplete="new-password" style="width:100%;margin-top:5px"></label>
+ <label>Designation / Role<select required name="designation" class="field" style="width:100%;margin-top:5px"><option value="">Select role</option>${roles.map(x=>`<option>${x}</option>`).join('')}</select></label></div>
+ <section style="border:1px solid #e1e6ed;border-radius:10px;padding:12px;margin:12px 0"><h3 style="margin:0 0 10px;font-size:14px">Function Access</h3>
+ <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:8px">${modules.map(m=>`<label style="display:flex;align-items:center;gap:8px;padding:9px;border:1px solid #edf0f3;border-radius:8px"><input type="checkbox" name="module_access" value="${m}"><span>${m}</span></label>`).join('')}</div></section>
+ <div id="svEmployeeError" style="color:#c51c2a;margin:8px 0;font-size:12px"></div>
+ <div style="display:flex;justify-content:flex-end;gap:8px"><button type="button" id="svEmployeeCancel" class="btn">Cancel</button><button class="btn primary" type="submit">Create User</button></div></form>`;
+ document.body.appendChild(wrap);
+ wrap.querySelector('#svEmployeeCancel').onclick=()=>wrap.remove();
+ wrap.addEventListener('click',e=>{if(e.target===wrap)wrap.remove()});
+ wrap.querySelector('#svEmployeeForm').onsubmit=e=>{e.preventDefault();const fd=new FormData(e.target);
+  const emp={name:String(fd.get('full_name')).trim(),email:String(fd.get('email')).trim(),mobile:String(fd.get('phone')||'').replace(/\D/g,'').slice(-10),designation:fd.get('designation'),city:fd.get('city'),access:fd.getAll('module_access'),status:'Active'};
+  const err=wrap.querySelector('#svEmployeeError');
+  if(String(fd.get('password')).length<6){err.textContent='Password must be at least 6 characters.';return}
+  if(emp.mobile&&emp.mobile.length!==10){err.textContent='Enter valid 10-digit mobile number.';return}
+  const d=read();d.employees=employees();
+  if(d.employees.some(x=>x.email.toLowerCase()===emp.email.toLowerCase())){err.textContent='Employee already exists with this email.';return}
+  d.employees.push(emp);write(d);wrap.remove();renderEmployees();audit('Employee Management','CREATE',emp.email);if(window.toast)toast('Employee created: '+emp.name);};
+}
+document.addEventListener('click',e=>{if(e.target.closest('#svNewEmployee')){e.preventDefault();e.stopImmediatePropagation();createEmployee()}},true);
+
 $('svEmployeeSearch')?.addEventListener('input',renderEmployees);
 // 6 Audit render (Rakesh excluded at save; also filter old)
 function renderAudit(){const view=$('view-audit');if(!view)return;const tb=view.querySelector('tbody');if(!tb)return;const rows=(read().audit||[]).filter(a=>!/rakesh\s*anjara/i.test(a.user||''));
  tb.innerHTML=rows.length?rows.map(a=>`<tr><td>${esc(new Date(a.at).toLocaleString('en-IN'))}</td><td>${esc(a.user)}</td><td>—</td><td>${esc(a.module)}</td><td>${esc(a.action)}</td><td>${esc(a.ref)}</td><td>${esc(a.status)}</td><td>Saved</td></tr>`).join(''):'<tr><td colspan="8" class="empty">No activity records yet. Rakesh Anjara activity is not saved in audit.</td></tr>';
  const desc=view.querySelector('.card-desc');if(desc)desc.textContent=rows.length+' activity records';}
 // 3 Order Book quotation search from all dept stores + legacy
-function allQuotes(){let out=[];try{const store=JSON.parse(localStorage.getItem('sv_quote_records_by_department_v1')||localStorage.getItem('dept_quote_records_v1')||'{}');Object.values(store).forEach(v=>{if(Array.isArray(v))out.push(...v)})}catch(e){}
- try{const legacy=JSON.parse(localStorage.getItem('sv_quote_records_clean_v2')||'[]');if(Array.isArray(legacy))out.push(...legacy)}catch(e){}
- // dedupe
- const seen=new Set();return out.filter(q=>{const k=(q.no||'')+(q.phone||'')+(q.customer||'');if(seen.has(k))return false;seen.add(k);return true})}
+function allQuotes(){let out=[];const push=v=>{if(Array.isArray(v))v.forEach(push);else if(v&&typeof v==='object'){if(v.phone||v.mobile||v.customer||v.no)out.push(v);else Object.values(v).forEach(push)}};
+ for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i);if(!/quote/i.test(k))continue;try{push(JSON.parse(localStorage.getItem(k)||'null'))}catch(e){}}
+ const seen=new Set();return out.filter(q=>{const k=(q.no||'')+'|'+String(q.phone||q.mobile||'').replace(/\D/g,'')+'|'+(q.customer||'')+'|'+(q.createdAt||q.date||'');if(seen.has(k))return false;seen.add(k);return true})}
 function searchQuotes(){const q=($('otfPhoneSearch')?.value||'').trim().toLowerCase();const box=$('otfQuoteResults');if(!box)return;
- const rows=allQuotes().filter(x=>!q||[x.no,x.customer,x.phone,x.vehicle,x.model].some(v=>String(v||'').toLowerCase().includes(q)));
+ const qd=q.replace(/\D/g,'').replace(/^91(?=\d{10}$)/,'');const rows=allQuotes().filter(x=>{if(!q)return true;const pd=String(x.phone||x.mobile||'').replace(/\D/g,'').replace(/^91(?=\d{10}$)/,'');if(qd&&pd.includes(qd))return true;return [x.no,x.customer,x.phone,x.mobile,x.vehicle,x.model,x.variant].some(v=>String(v||'').toLowerCase().includes(q))});
  box.innerHTML=rows.length?rows.map((x,i)=>`<div class="notice" style="margin:8px 0;display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap"><span><b>${esc(x.no||'Quotation')}</b> · ${esc(x.customer||'')} · ${esc(x.phone||'')} · ${esc(x.vehicle||x.model||'')}</span><button class="btn small primary" type="button" data-select-quote="${i}">Select</button></div>`).join(''):'<div class="notice">No quotation found. Save a quotation first, then search by mobile, name or quotation number.</div>';
  box.querySelectorAll('[data-select-quote]').forEach(b=>b.onclick=()=>{const x=rows[+b.dataset.selectQuote];const sel=$('otfSelectedQuote');if(sel){sel.hidden=false;sel.innerHTML=`<b>Selected:</b> ${esc(x.no||'')} · ${esc(x.customer||'')} · ${esc(x.phone||'')} · ${esc(x.vehicle||x.model||'')}`}
-  const set=(id,v)=>{const el=$(id);if(el&&v)el.value=v};set('otfCustomerName',x.customer);set('otfCustomerPhone',x.phone);set('otfPhone',x.phone);audit('Order Book','SELECT QUOTATION',x.no||'');});}
+  const set=(id,v)=>{const el=$(id);if(el&&v)el.value=v};set('otfCustomerName',x.customer);set('otfCustomerPhone',x.phone||x.mobile);set('otfAddress',x.address);set('otfCustomerGstin',x.customerGstin);set('otfEmail',x.email);set('otfExternalModel',x.model);set('otfExternalVariant',x.variant);set('otfExternalColour',x.colour);audit('Order Book','SELECT QUOTATION',x.no||'');});}
 $('otfSearchQuotes')?.addEventListener('click',searchQuotes);
 $('otfPhoneSearch')?.addEventListener('input',searchQuotes);
 $('otfPhoneSearch')?.addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();searchQuotes()}});
@@ -3566,9 +3593,9 @@ function classify(row){
   var k={retail:false,hold:false,allotted:false,transit:false,free:false,_all:all};
   if(has(/\b(retail|delivered|delivery|billed|billing|sold)\b/))k.retail=true;
   else if(has(/\bhold\b/))k.hold=true;
-  else if(has(/\ballot/))k.allotted=true;
+  else if(has(/\ballot/)||/\ballocat/.test(all))k.allotted=true;
   else if(has(/\btransit\b/))k.transit=true;
-  else if(has(/\b(open|free|available)\b/)||/\bin stock\b/.test(t))k.free=true;
+  else if(has(/\b(open|free|available)\b/)||/\bin stock\b/.test(t))k.free=true; else if(!/transit/.test(all))k.free=true;
   return k;
 }
 function counts(){
@@ -3611,10 +3638,10 @@ function filteredRows(){
 function renderStock(){
   var table=$('stockTable'); if(!table||!state.loaded)return;
   var rows=filteredRows();
-  var head='<tr><th>SR.NO</th>'+state.headers.map(function(h){return '<th>'+esc(h||'—')+'</th>'}).join('')+'</tr>';
+  var head='<tr>'+state.headers.map(function(h){return '<th>'+esc(h||'—')+'</th>'}).join('')+'</tr>';
   var body=rows.length?rows.map(function(r,i){
-    return '<tr data-stock-id="'+i+'"><td>'+(i+1)+'</td>'+state.headers.map(function(h,j){return '<td>'+esc(r[j]||'—')+'</td>'}).join('')+'</tr>';
-  }).join(''):'<tr><td colspan="'+(state.headers.length+1)+'" class="empty">No matching stock records.</td></tr>';
+    return '<tr data-stock-id="'+i+'">'+state.headers.map(function(h,j){return '<td>'+esc(r[j]||'—')+'</td>'}).join('')+'</tr>';
+  }).join(''):'<tr><td colspan="'+state.headers.length+'" class="empty">No matching stock records.</td></tr>';
   table.innerHTML='<thead>'+head+'</thead><tbody>'+body+'</tbody>';
   var title=document.querySelector('#view-stock .card-title');
   if(title)title.textContent=rows.length+' records · Live from Stock Master (viewer only)';
@@ -3689,4 +3716,11 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
 })();
 </script>
 
-</body></html>
+<style id="patel-excel-stock-css">
+#view-stock .table-wrap{overflow:auto;max-height:72vh;border:1px solid #cbd5e1}
+#view-stock #stockTable{border-collapse:collapse!important;width:max-content!important;min-width:100%!important;font-size:12px}
+#view-stock #stockTable th{position:sticky;top:0;z-index:3;background:#002c5f!important;color:#fff!important;border:1px solid #94a3b8!important;padding:8px!important;white-space:nowrap;text-align:left}
+#view-stock #stockTable td{border:1px solid #dbe3ec!important;padding:7px 8px!important;white-space:nowrap;background:#fff}
+#view-stock #stockTable tbody tr:nth-child(even) td{background:#f1f6fc}
+#view-stock #stockTable tbody tr:hover td{background:#dbeafe}
+</style></body></html>
