@@ -3589,7 +3589,7 @@ function customerName(row){
   var i=colIndex(['booking allocation customer name','customer name','allocation','customer']);
   if(i<0)return '';
   var v=String(row[i]==null?'':row[i]).trim();
-  return /^(#n\/a|n\/a|-|—|na|nil|null)$/i.test(v)?'':v;
+  return /^(#n\/a|n\/a|-|—|na|nil|null|open|free|available|in stock|stock|transit|phy|retail|hold)$/i.test(v)?'':v;
 }
 function classify(row){
   var t=' '+norm(statusText(row))+' ',all=' '+norm(row.join(' '))+' ';
@@ -3598,8 +3598,8 @@ function classify(row){
   var k={retail:false,hold:false,allotted:false,transit:false,free:false,_all:all};
   if(has(/\b(retail|delivered|delivery|billed|billing|sold)\b/))k.retail=true;
   else if(has(/\bhold\b/))k.hold=true;
-  else if(has(/\ballot/)||/\ballocat/.test(all)||customerName(row))k.allotted=true;
   else if(has(/\btransit\b/))k.transit=true;
+  else if(has(/\ballot/)||customerName(row))k.allotted=true;
   else if(has(/\b(open|free|available)\b/)||/\bin stock\b/.test(t))k.free=true; else if(!/transit/.test(all))k.free=true;
   return k;
 }
@@ -3672,20 +3672,87 @@ function renderAll(){
   var c=setCounts(); renderStock(); renderRetail();
   statusBox('<b>Live Stock Register:</b> Stock Master સાથે backendથી connect છે · '+c.total+' records · Main '+c.main+' · Free '+c.free+' · Allotted '+c.allotted+' · Hold '+c.hold+' · Retail '+c.retail+' · Transit '+c.transit+(state.syncedAt?' · Updated '+new Date(state.syncedAt).toLocaleTimeString('en-IN'):'')+'. Sheet private છે અને આપણે ખાલી <b>viewer</b> છીએ — Sheetમાં કોઈ change થતો નથી. દર 2 મિનિટે automatic refresh થાય છે.');
 }
-function normalizePayload(data){
-  var headers,rows;
-  if(data&&Array.isArray(data.headers)&&Array.isArray(data.rows)){
-    headers=data.headers;rows=data.rows;
-  }else if(data&&Array.isArray(data.values)){
-    var values=data.values.filter(function(r){return Array.isArray(r)&&r.some(function(c){return String(c==null?'':c).trim()})});
-    if(!values.length)throw new Error('No data in Stock Master');
-    var hi=findHeader(values);headers=values[hi];rows=values.slice(hi+1);
-  }else{
-    throw new Error('sheet-sync returned no stock data');
+function maybeJson(v){
+  if(typeof v!=='string')return v;
+  var t=v.trim();
+  if((t.charAt(0)==='['&&t.charAt(t.length-1)===']')||(t.charAt(0)==='{')){try{return JSON.parse(t)}catch(e){return v}}
+  return v;
+}
+function unwrapPayload(data){
+  data=maybeJson(data);
+  if(Array.isArray(data))return{values:data};
+  if(!data||typeof data!=='object')return{};
+  var inner=data.data!=null?data.data:(data.snapshot!=null?data.snapshot:(data.result!=null?data.result:(data.payload!=null?data.payload:null)));
+  if(inner!=null&&(typeof inner==='object'||typeof inner==='string')){
+    var u=unwrapPayload(inner);
+    // Outer fields (syncedAt etc.) win only if inner lacks data fields.
+    if(u.headers||u.rows||u.values||u.records)return u;
   }
-  headers=headers.map(function(h,i){return String(h==null?'':h).trim()||('Column '+(i+1))});
-  rows=rows.filter(function(r){return Array.isArray(r)&&r.some(function(c){return String(c==null?'':c).trim()})})
-    .map(function(r){return headers.map(function(_,i){return r[i]==null?'':String(r[i])})});
+  return data;
+}
+function headerName(h,i){
+  if(h&&typeof h==='object')h=h.name||h.title||h.label||h.header||h.key||h.field||'';
+  return String(h==null?'':h).trim()||('Column '+(i+1));
+}
+function rowToArray(r,headers){
+  r=maybeJson(r);
+  if(Array.isArray(r))return r;
+  if(r&&typeof r==='object'){
+    if(Array.isArray(r.values))return r.values;
+    if(Array.isArray(r.cells))return r.cells;
+    if(Array.isArray(r.row))return r.row;
+    var byNorm={};
+    Object.keys(r).forEach(function(k){byNorm[norm(k)]=r[k]});
+    return headers.map(function(h,i){
+      if(r[h]!=null)return r[h];
+      if(byNorm[norm(h)]!=null)return byNorm[norm(h)];
+      if(r[i]!=null)return r[i];
+      if(r[String(i)]!=null)return r[String(i)];
+      return '';
+    });
+  }
+  return [r];
+}
+function normalizePayload(data){
+  var d=unwrapPayload(data);
+  var headers=maybeJson(d.headers||d.header||d.columns||d.cols||d.fields||null);
+  var rows=maybeJson(d.rows||d.records||d.dataRows||d.values||null);
+  if(!Array.isArray(rows))throw new Error('sheet-sync returned no stock data');
+  rows=rows.map(maybeJson).filter(function(r){return r!=null});
+  if(!rows.length)throw new Error('No data in Stock Master');
+  if(!Array.isArray(headers)||!headers.length){
+    // Derive headers from object rows, else treat first row as header.
+    var firstObj=rows.find(function(r){return r&&typeof r==='object'&&!Array.isArray(r)&&!Array.isArray(r.values)});
+    if(firstObj){
+      headers=[];
+      rows.forEach(function(r){if(r&&typeof r==='object'&&!Array.isArray(r))Object.keys(r).forEach(function(k){if(headers.indexOf(k)<0)headers.push(k)})});
+    }else{
+      var vals=rows.filter(function(r){return Array.isArray(r)&&r.some(function(c){return String(c==null?'':c).trim()})});
+      if(!vals.length)throw new Error('No data in Stock Master');
+      var hi=findHeader(vals);headers=vals[hi];rows=vals.slice(hi+1);
+    }
+  }
+  headers=headers.map(headerName);
+  // Generic headers + a real header row sitting in rows[0]: promote it.
+  var generic=headers.every(function(h){return /^column \d+$/i.test(h)});
+  if(generic&&rows.length>1&&Array.isArray(rows[0])){
+    var probe=[rows[0],rows[1]];
+    if(findHeader(probe)===0&&rows[0].filter(function(c){return String(c||'').trim()}).length>3){
+      headers=rows[0].map(headerName);rows=rows.slice(1);
+    }
+  }
+  var headerKey=headers.map(norm).join('|');
+  rows=rows.map(function(r){return rowToArray(r,headers)})
+    .map(function(r){return headers.map(function(_,i){return r[i]==null?'':String(r[i])})})
+    .filter(function(r){
+      var cells=r.filter(function(c){return c.trim()});
+      if(!cells.length)return false;
+      if(r.map(norm).join('|')===headerKey)return false; // repeated header
+      // Partition banner rows (PHY / TRANSIT / blanks in Sheet) are not vehicles.
+      if(cells.length<=2&&/^(phy|transit|stock master|main stock)$/i.test(cells.join(' ').trim()))return false;
+      if(cells.length===1&&cells[0].trim().length<=12)return false;
+      return true;
+    });
   var last=headers.length-1;
   while(last>0&&rows.every(function(r){return !String(r[last]||'').trim()}))last--;
   headers=headers.slice(0,last+1);
@@ -3713,11 +3780,25 @@ function load(){
     var sessionResult=await client.auth.getSession();
     var session=sessionResult&&sessionResult.data&&sessionResult.data.session;
     if(!session)throw new Error('Login પછી live stock automatic આવશે');
-    var result=await client.functions.invoke('sheet-sync',{body:{}});
-    if(result.error)throw new Error(await functionErrorMessage(result));
-    var data=result.data;
-    if(!data||data.ok===false)throw new Error((data&&(data.detail||data.error))||'sheet-sync failed');
-    var normalized=normalizePayload(data);
+    var data=null,normalized=null,invokeError='';
+    try{
+      var result=await client.functions.invoke('sheet-sync',{body:{}});
+      if(result.error)throw new Error(await functionErrorMessage(result));
+      data=result.data;
+      if(!data||data.ok===false)throw new Error((data&&(data.detail||data.error))||'sheet-sync failed');
+      normalized=normalizePayload(data);
+    }catch(e){invokeError=e.message||String(e)}
+    if(!normalized){
+      // Backend may have synced the snapshot even if the function response
+      // shape/CORS differs. Read the snapshot table directly (RLS: Rakesh).
+      var snap=await client.from('stock_sheet_snapshot').select('*')
+        .order('synced_at',{ascending:false}).limit(1);
+      if(snap.error||!snap.data||!snap.data.length){
+        throw new Error(invokeError||'sheet-sync failed');
+      }
+      data=snap.data[0];
+      normalized=normalizePayload(data);
+    }
     state.headers=normalized.headers;
     state.rows=normalized.rows;
     state.loaded=true;state.error='';
@@ -3848,8 +3929,8 @@ function classify(headers,row){
   var k={retail:false,hold:false,allotted:false,transit:false,free:false};
   if(/\b(retail|delivered|delivery|billed|billing|sold)\b/.test(t))k.retail=true;
   else if(/\bhold\b/.test(t))k.hold=true;
-  else if(/\ballot/.test(t)||/\ballocat/.test(all)||pick(headers,row,['booking allocation customer name','customer name','allocation']))k.allotted=true;
-  else if(/\btransit\b/.test(t)||/\btransit\b/.test(all))k.transit=true;
+  else if(/\btransit\b/.test(t))k.transit=true;
+  else if(/\ballot/.test(t)||/^(?!#n\/a$|n\/a$|-|open$|free$|transit$|phy$).+/i.test(pick(headers,row,['booking allocation customer name','customer name'])))k.allotted=true;
   else k.free=true;
   return k;
 }
