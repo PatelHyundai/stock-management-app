@@ -4815,4 +4815,34 @@ setInterval(function(){apply(false)},1500);
 window.PatelStockLayout={apply:function(){apply(true)}};
 })();
 </script>
+<style id="patel-stock-row-select-css">
+#view-stock #stockTable tbody tr{cursor:pointer}
+#view-stock #stockTable tbody tr.stock-row-selected td,
+#view-stock #stockTable tbody tr.stock-row-selected:hover td,
+#view-stock #stockTable tbody tr.stock-row-selected:nth-child(even) td{background:#ffd2d2!important;color:#4d0000!important}
+#view-stock #stockTable tbody tr.stock-row-selected td:first-child{box-shadow:inset 4px 0 0 #d40000!important}
+#view-stock #stockTable tbody tr.stock-row-selected .stock-cell{color:#4d0000!important}
+</style>
+<script id="patel-stock-row-select">
+(function(){
+'use strict';
+var selectedKey='';
+function keyOf(tr){return tr?String(tr.innerText||tr.textContent||'').replace(/\s+/g,' ').trim().slice(0,500):''}
+function apply(){
+ document.querySelectorAll('#view-stock #stockTable tbody tr').forEach(function(tr){
+  tr.classList.toggle('stock-row-selected',!!selectedKey&&keyOf(tr)===selectedKey);
+ });
+}
+document.addEventListener('click',function(e){
+ var tr=e.target&&e.target.closest?e.target.closest('#view-stock #stockTable tbody tr'):null;
+ if(!tr)return;
+ if(e.target.closest('button,a,input,select,textarea,label'))return;
+ var k=keyOf(tr);
+ selectedKey=(selectedKey===k?'':k);
+ apply();
+});
+setInterval(apply,900);
+window.addEventListener('patel:stock-updated',function(){setTimeout(apply,150)});
+})();
+</script>
 </body></html>
